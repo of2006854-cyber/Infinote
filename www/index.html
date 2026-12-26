@@ -8505,12 +8505,32 @@ async function syncLib(remote){
   else if(it){if(b&&h===b){if(!await blTx('readwrite',t=>{t.delete(id)}))return;const i=BL.items.indexOf(it);if(i>=0)BL.items.splice(i,1);delete K[id]}else await push()}
   else if(rf){if(b&&rf.h===b){await del(rf.id);remote.delete('l_'+id);delete K[id]}else await pull()}
   else delete K[id]},4)}
+/* notas de texto (herramienta «Notas»): un archivo por nota; al borrar queda la marca 'del' */
+async function syncNotas(remote){
+ const N=window.LZNOTAS;if(!N)return;
+ const loc=new Map((await N.todas()).map(n=>[String(n.id),n])),K=S.st.nt||(S.st.nt={}),ids=new Set([...loc.keys(),...Object.keys(K)]);
+ for(const nm of remote.keys())if(nm.startsWith('apunte_'))ids.add(nm.slice(7));
+ if(!loc.size&&Object.values(K).filter(h=>h!=='del').length>1)for(const k in K)delete K[k]; /* base vaciada: se descarga, no se borra Drive */
+ let cambio=false;
+ for(const id of ids){
+  const L=loc.get(id),rf=remote.get('apunte_'+id),b=K[id],lh=L?h1(L):'del';
+  const push=async()=>{await putJson(remote,'apunte_'+id,JSON.stringify(L||null),lh);K[id]=lh};
+  const pull=async()=>{const R=rf.h==='del'?null:await getJson(remote,'apunte_'+id);if(R){await N.guardar(R);K[id]=h1(R)}else{if(L)await N.quitar(L.id);K[id]='del'}cambio=true};
+  if(!rf){if(L)await push();else delete K[id]}
+  else if(rf.h===lh)K[id]=lh;
+  else if(b&&lh===b)await pull();
+  else if(b&&rf.h===b)await push();
+  else if(!L)await pull();
+  else if(rf.h==='del')await push();
+  else{await N.guardar({...L,id:typeof L.id==='number'?Date.now():L.id+'-copia',t:L.t+' (copia)'});await pull()} /* cambiada en los dos aparatos: se conservan ambas */
+ }
+ if(cambio)N.refrescar()}
 async function syncStudy(remote){
  const y=ST();if(!y)return;
  await y.ready;
  if(!y.healthy())return;              /* si algo no se pudo leer en este aparato, no se toca nada de Drive */
  const can=!y.uiOpen()||y.idle(),dirty=takeDirty();let hard=null;
- for(const[nm,fn]of[['mazos',syncDecks],['metas',syncMeta],['historial',syncLog],['leitner',syncLT],['exámenes',syncExams],['biblioteca',syncLib]]){
+ for(const[nm,fn]of[['mazos',syncDecks],['metas',syncMeta],['historial',syncLog],['leitner',syncLT],['exámenes',syncExams],['biblioteca',syncLib],['notas',syncNotas]]){
   try{await fn(remote,dirty,can)}
   catch(e){if(e instanceof AuthErr||isNet(e)||(e&&e.status)||!navigator.onLine){hard=e;break}DIRTY.all=true;console.warn('drive/'+nm,e);S.err=nm+': '+String(e&&e.message||e).slice(0,100)}}
  if(hard){putBack(dirty);throw hard}
@@ -8950,7 +8970,7 @@ window.LZNOTAS=(()=>{
    b.onclick=async()=>{if(sonando){callar();b.textContent='🔊 Escuchar';return}sonando=true;b.textContent='⏹ Detener';
     try{const p=window.LZAU.P();let voz='';try{voz=localStorage.getItem('lienzo-voz')||''}catch(e){}await p.start();if(sonando)await p.speak({text:n.t+'. '+window.LZAU.leer(q('#ntc')),voz})}catch(e){callar();b.textContent='No se pudo leer'}}}q('#x').onclick=lista;q('#e').onclick=()=>editar(n);
   let seguro=false;q('#d').onclick=async()=>{if(!seguro){seguro=true;q('#d').textContent='¿Borrar? Toca otra vez';return}await op('readwrite',s=>s.delete(n.id));lista()}}
- return{abrir(){if(!el){el=document.createElement('div');el.id='nt';document.body.append(el)}el.hidden=false;lista()},md}
+ return{todas:()=>op('readonly',s=>s.getAll()),guardar:n=>op('readwrite',s=>s.put(n)),quitar:id=>op('readwrite',s=>s.delete(id)),refrescar(){if(el&&!el.hidden&&el.querySelector('#l'))lista()},abrir(){if(!el){el=document.createElement('div');el.id='nt';document.body.append(el)}el.hidden=false;lista()},md}
 })();
 </script>
 <style>
