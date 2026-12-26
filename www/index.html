@@ -718,8 +718,12 @@ const idb=new Promise(r=>{try{const q=indexedDB.open('lienzo-img',1);q.onupgrade
 async function idbPut(k,v){const d=await idb;if(!d)return false;return new Promise(r=>{try{const t=d.transaction('i','readwrite');t.objectStore('i').put(v,k);t.oncomplete=()=>r(true);t.onerror=()=>r(false);t.onabort=()=>r(false)}catch(e){r(false)}})}
 async function idbGet(k){const d=await idb;if(!d)return null;return new Promise(r=>{try{const q=d.transaction('i').objectStore('i').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}})}
 try{const d=JSON.parse(localStorage.getItem('lienzo-v1')||'null');if(d&&Array.isArray(d.strokes)){strokes=d.strokes;view=safeView(d.view||view);dark=!!d.dark}else view=null}catch(e){view=null}
+/* Ajustes de aspecto: se guardan en memoria, localStorage e IndexedDB. Si el teléfono no deja escribir en localStorage, mandan las otras dos copias. */
+const PREF={};
+function prefGet(k){if(PREF[k]!=null)return PREF[k];try{return localStorage.getItem(k)}catch(e){return null}}
+function prefSet(k,v){PREF[k]=v;try{localStorage.setItem(k,v)}catch(e){}idbPut('p:'+k,v)}
 dark=temaG(dark);
-function temaG(f){try{const t=localStorage.getItem('lienzo-tema');if(t)return t==='d'}catch(e){}return f}
+function temaG(f){const t=prefGet('lienzo-tema');return t?t==='d':f}
 for(const s of strokes)if(s.img&&!s.src&&s.id)idbGet(s.id).then(v=>{if(v){s.src=v;draw()}});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 idb.then(d=>{let ok=true;try{localStorage.setItem('lienzo-t','1');localStorage.removeItem('lienzo-t')}catch(e){ok=false}if(!d&&!ok)$('warn').hidden=false});
@@ -745,7 +749,10 @@ function drawO(){OVL=true;dSched()}
 function drawPart(x0,y0,x1,y1){scnOK=false;if(dRect!=='F'){dRect=dRect?[Math.min(dRect[0],x0),Math.min(dRect[1],y0),Math.max(dRect[2],x1),Math.max(dRect[3],y1)]:[x0,y0,x1,y1]}dSched()}
 function drawLive(){if(lvq)return;lvq=requestAnimationFrame(()=>{lvq=0;lctx.setTransform(1,0,0,1,0,0);lctx.clearRect(0,0,lv.width,lv.height);if(!cur)return;lctx.setTransform(dpr*view.z,0,0,dpr*view.z,dpr*view.x,dpr*view.y);lctx.lineCap='round';lctx.lineJoin='round';const m=ctx;ctx=lctx;path(cur.hl?{...cur,hl:0}:cur);ctx.globalAlpha=1;ctx=m})}
 let themeK=null,qR=0;let bgMode='dots',showDots=true;try{const _b=localStorage.getItem('lienzo-bg');if(_b==='dots'||_b==='grid'||_b==='none')bgMode=_b;else if(localStorage.getItem('lienzo-dots')==='0')bgMode='none'}catch(e){}showDots=bgMode!=='none';
-function uiD(){let v=null;try{v=localStorage.getItem('lienzo-ui')}catch(e){}if(!v){v=dark?'d':'l';try{localStorage.setItem('lienzo-ui',v)}catch(e){}}return v==='d'}
+/* tema de la interfaz (lienzo-ui), independiente del color de la hoja (lienzo-tema) */
+let uiDef=null;
+function uiD(){const v=prefGet('lienzo-ui');if(v)return v==='d';if(uiDef===null)uiDef=dark;return uiDef}
+idbGet('p:lienzo-ui').then(v=>{if(v&&PREF['lienzo-ui']==null){PREF['lienzo-ui']=v;try{localStorage.setItem('lienzo-ui',v)}catch(e){}applyTheme()}});
 function applyTheme(){document.documentElement.setAttribute('data-theme',uiD()?'dark':'light');refreshSw();try{pressSw()}catch(e){}try{updFillInd()}catch(e){}}
 const BBM=new WeakMap();
 function bb(s){const p=s.p;let e=BBM.get(p);if(e&&e.n===p.length&&e.w===s.w)return e;let x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;const h=(s.w||0)*(s.pr?1.85:1)/2;for(let i=0;i<p.length;i+=2){const x=p[i],y=p[i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}e={n:p.length,w:s.w,x0:x0-h,y0:y0-h,x1:x1+h,y1:y1+h};BBM.set(p,e);return e}
@@ -1815,7 +1822,7 @@ addEventListener('paste',e=>{const t=e.target;if(t&&/^(INPUT|TEXTAREA)$/.test(t.
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();addImageFile(e.dataTransfer.files[0])});
 addEventListener('pointerdown',e=>{if(!e.target.closest('#pop,#tb'))closePop()});
 $('pm').onclick=()=>{penMode=!penMode;$('pm').setAttribute('aria-pressed',penMode)};
-$('dk').onclick=()=>{uiD();dark=!dark;try{localStorage.setItem('lienzo-tema',dark?'d':'l')}catch(e){};$('dk').setAttribute('aria-pressed',dark);refreshSw();draw();save()};
+$('dk').onclick=()=>{if(!prefGet('lienzo-ui'))prefSet('lienzo-ui',uiD()?'d':'l');dark=!dark;prefSet('lienzo-tema',dark?'d':'l');$('dk').setAttribute('aria-pressed',dark);refreshSw();draw();save()};
 function setBg(m){bgMode=bgMode===m?'none':m;showDots=bgMode!=='none';try{localStorage.setItem('lienzo-bg',bgMode);localStorage.setItem('lienzo-dots',showDots?'1':'0')}catch(e){}$('dts').setAttribute('aria-pressed',bgMode==='dots');$('grd').setAttribute('aria-pressed',bgMode==='grid');draw();toast(bgMode==='dots'?'Hoja punteada':bgMode==='grid'?'Hoja cuadriculada':'Hoja lisa')}$('dts').setAttribute('aria-pressed',bgMode==='dots');$('grd').setAttribute('aria-pressed',bgMode==='grid');$('dts').onclick=()=>setBg('dots');$('grd').onclick=()=>setBg('grid');
 COLORS.forEach(c=>{const b=document.createElement('button');b.className='sw';b.style.background=c;b.dataset.c=c;b.setAttribute('aria-label','Color '+c);b.setAttribute('aria-pressed',c===color);
  b.onclick=()=>{if(TE){teColor(c);return}color=c;if(tool==='eraser'||(tool==='hand'||tool==='view'))setTool('pen');if(sel.length){prep();sel.forEach(s=>paintC(s,c));draw();save()}pressSw()};$('tcols').appendChild(b)});
@@ -1865,7 +1872,7 @@ try{localStorage.setItem('lienzo-tema',dark?'d':'l')}catch(e){}
 $('dk').setAttribute('aria-pressed',dark);refreshSw();resize();
 /* copia segura del tema elegido: si el teléfono no llega a guardar localStorage al cerrar la app, se recupera de aquí */
 $('dk').addEventListener('click',()=>{idbPut('tema',dark?'d':'l')});
-idbGet('tema').then(t=>{if(!t)return;try{localStorage.setItem('lienzo-tema',t)}catch(e){}if((t==='d')!==dark){dark=t==='d';$('dk').setAttribute('aria-pressed',dark);refreshSw();draw()}});
+idbGet('tema').then(t=>{if(!t||PREF['lienzo-tema']!=null)return;PREF['lienzo-tema']=t;try{localStorage.setItem('lienzo-tema',t)}catch(e){}if((t==='d')!==dark){dark=t==='d';$('dk').setAttribute('aria-pressed',dark);refreshSw();draw()}});
 try{initUI()}catch(e){console.error(e)}
 try{initUI2()}catch(e){console.error(e)}
 init();
@@ -4820,7 +4827,7 @@ const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/MIN));if(m<60)return m+' min'
 function rateLbl(c,r,P){const k={...c};applyRate(k,r,P);const n=Date.now();return fmtDur(k.lrn?k.due-n:dayN(k.due,n)*DAY)}
 const findDeck=id=>CARDS.decks.find(d=>d.id===id);
 
-async function openCards(){await cardsReady;openRoot();root.classList.add('cx');const P=async k=>{let v;try{v=await kvGet('pref:'+k)}catch(e){}if(v==null)try{v=localStorage.getItem(k)}catch(e){}return v};let t=await P('cx-tema');root.classList.toggle('cx2',t!=='1');const th=document.documentElement.dataset.theme;root.classList.toggle('cx-l',th?th==='light':!matchMedia('(prefers-color-scheme: dark)').matches);CURB=null;screenDecks()}
+async function openCards(){await cardsReady;await bombaReady;openRoot();root.classList.add('cx');const P=async k=>{let v;try{v=await kvGet('pref:'+k)}catch(e){}if(v==null)try{v=localStorage.getItem(k)}catch(e){}return v};let t=await P('cx-tema');root.classList.toggle('cx2',t!=='1');const th=document.documentElement.dataset.theme;root.classList.toggle('cx-l',th?th==='light':!matchMedia('(prefers-color-scheme: dark)').matches);CURB=null;screenDecks()}
 
 /* actividad real = repasos confirmados del historial (los deshechos ya no están en él) */
 const keyDate=k=>{const p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2])};
@@ -5670,6 +5677,16 @@ function ltRun(d,ses,start){
    if(e.key==='Escape'){leave();return true}return false}}
  if(start==='pause')pause();else{ses.paused=false;ltSave();show()}}
 
+/* tiempo de la bomba elegido por mazo; se guarda en IndexedDB para que no se pierda */
+const BOMBA_T=[15,30,45,60];let bombaCfg={m:{},u:15};
+try{const v=+localStorage.getItem('lienzo-bomba');if(BOMBA_T.includes(v))bombaCfg.u=v}catch(e){}
+const bombaReady=kvGet('pref:bomba').then(v=>{if(v&&v.m)bombaCfg={m:{...v.m,...bombaCfg.m},u:v.u||bombaCfg.u}}).catch(()=>{});
+function bombaDe(d){for(let x=d.multi&&d.multi[0]||d,g=0;x&&g<60;g++){const v=bombaCfg.m[x.id];if(BOMBA_T.includes(v))return v;x=x.parent?findDeck(x.parent):null}return bombaCfg.u}
+function bombaPon(d,v){bombaCfg.u=v;
+ /* los submazos con un tiempo anterior pasan a usar el nuevo */
+ const limpiar=(x,g)=>{for(const k of CARDS.decks)if(k.parent===x.id&&g<60){delete bombaCfg.m[k.id];limpiar(k,g+1)}};
+ if(!d.multi){bombaCfg.m[d.id]=v;limpiar(d,0)}else for(const x of d.multi){bombaCfg.m[x.id]=v;limpiar(x,0)}
+ kvSet('pref:bomba',bombaCfg);try{localStorage.setItem('lienzo-bomba',v)}catch(e){}}
 function runStudy(d,cards){
  const XD=new Map();for(const x of CARDS.decks)for(const c of x.cards)XD.set(c,x);
  let Q=[...new Set(cards)];if(STUDY.shuffle&&!cards._noShuf)for(let i=Q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[Q[i],Q[j]]=[Q[j],Q[i]]}
@@ -5698,10 +5715,10 @@ function runStudy(d,cards){
   const show=()=>{stopT();b.innerHTML='';const c=pick();cur=c;allow=[1,1,1,1];root.classList.toggle('es-full',!!c);peek(false);if(!c){if(pend.length)wait();else summary();return}
   const wrap=E('div','st-wrap'),top=E('div','st-top'),bar=E('div','cd-bar'),bi=E('i');{const w=total?Math.min(idx,total)/total*100:0;bi.style.width=prevW+'%';requestAnimationFrame(()=>requestAnimationFrame(()=>bi.style.width=w+'%'));prevW=w}bar.append(bi);const pk=E('button','es-peekbtn');pk.type='button';pk.title='Mostrar menú';pk.setAttribute('aria-label','Mostrar menú');pk.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';pk.onclick=()=>peek(true);top.append(E('span',null,c.leech?'⚠':''),bar,pk);
    const bm=bombEl(),rope=bm.querySelector('.rope'),spark=bm.querySelector('.spark'),num=bm.querySelector('.num');let len=0,last=-1;const burns=bm.querySelectorAll('.burn');
-   let BS=15;try{BS=+localStorage.getItem('lienzo-bomba')||15}catch(e){}window.LZBOMBA=BS;
+   let BS=bombaDe(d);window.LZBOMBA=BS;
    const fmt=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
-   if(![15,30,45,60].includes(BS)){BS=BS>60?60:15;window.LZBOMBA=BS}let t0=Date.now();tS=t0;num.textContent=fmt(BS);bm.style.cursor='pointer';
-   bm.onclick=e=>{e.stopPropagation();if(!tick)return;const L=[15,30,45,60];BS=L[(L.indexOf(BS)+1)%L.length];window.LZBOMBA=BS;try{localStorage.setItem('lienzo-bomba',BS)}catch(_){}t0=Date.now();num.textContent=fmt(BS);dispatchEvent(new Event('lzbomba'))};tick=setInterval(()=>{if(root.hidden){stopT();return}const left=Math.max(0,BS-(Date.now()-t0)/1000),n=Math.ceil(left),f=left/BS;
+   let t0=Date.now();tS=t0;num.textContent=fmt(BS);bm.style.cursor='pointer';
+   bm.onclick=e=>{e.stopPropagation();if(!tick)return;BS=BOMBA_T[(BOMBA_T.indexOf(BS)+1)%BOMBA_T.length];window.LZBOMBA=BS;bombaPon(d,BS);t0=Date.now();num.textContent=fmt(BS);T('Bomba: '+BS+' s en todas las tarjetas de este mazo');dispatchEvent(new Event('lzbomba'))};tick=setInterval(()=>{if(root.hidden){stopT();return}const left=Math.max(0,BS-(Date.now()-t0)/1000),n=Math.ceil(left),f=left/BS;
     num.textContent=fmt(n);for(const p of burns)p.style.strokeDasharray=(f*100)+' 200';
     if(!len){len=rope.getTotalLength();if(len)twist(rope,len,bm.querySelectorAll('.hb'),bm.querySelectorAll('.hf'))}if(len){const pt=rope.getPointAtLength(len*f);spark.setAttribute('transform','translate('+pt.x+' '+pt.y+')')}
     bm.classList.toggle('warn',n<=10&&n>0);bm.classList.toggle('hot',n<=5&&n>0);
@@ -8709,7 +8726,7 @@ window.lienzoDrive={run:cycle,sync:()=>kick(0),status:()=>({on:!!S.on,state,last
   g1.textContent='Tus datos';g2.textContent='Sincronización';g3.textContent='Aplicación';
   for(const b of[b1,b2,b3])b.style.cssText='display:flex;flex-direction:column;gap:8px';
   pn.append(back,g1,b1,g2,b2,g3,b3);ft.append(open,pn);
-  const th=mk('button'),lbl=()=>{th.textContent=uiD()?'☀️ Cambiar a modo claro':'🌙 Cambiar a modo oscuro'};th.type='button';th.onclick=()=>{try{localStorage.setItem('lienzo-ui',uiD()?'l':'d')}catch(e){}applyTheme();lbl()};const g0=mk('h3');g0.textContent='Apariencia';back.after(g0,th);
+  const th=mk('button'),lbl=()=>{th.textContent=uiD()?'☀️ Cambiar a modo claro':'🌙 Cambiar a modo oscuro'};th.type='button';th.onclick=()=>{prefSet('lienzo-ui',uiD()?'l':'d');applyTheme();lbl()};const g0=mk('h3');g0.textContent='Apariencia';back.after(g0,th);
   open.onclick=()=>{lbl();pn.hidden=false};back.onclick=()=>{pn.hidden=true};
   const place=()=>{for(const el of[...ft.children]){
     if(el===open||el===pn||el.id==='lnn'||el.id==='lim')continue;
