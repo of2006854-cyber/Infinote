@@ -1673,7 +1673,7 @@ function initUI(){
    b.addEventListener('pointerdown',e=>{e.preventDefault();stop();go();t1=setTimeout(()=>{t2=setInterval(go,90)},380)});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,stop));return b};
   sz.style.width='96px';sz.style.flex='1 1 auto';r.append(mkS('−',-1),sz,mkS('+',1),$('szv'));p.append(el('div','ph2','Grosor del lápiz (mm)'),r,t,h);PN.thk=p;PN.sync.thk=sync;sync()}
  {const p=el('div','pp wide'),SEC=[
-   ['Vista',[['zl','Zoom'],['fit','Ver todo'],['dts','Punteada'],['grd','Cuadrícula']]],
+   ['Vista',[['zl','Zoom'],['fit','Ver todo'],['dk','Oscuro'],['dts','Punteada'],['grd','Cuadrícula']]],
    ['Lápiz',[['pm','Modo lápiz'],['pbt','Botones']]],
    ['Exportar',[['pdf','PDF'],['jsn','JSON'],['htm','HTML'],['png','PNG']]],
    ['Lienzo',[['cl','Limpiar lienzo']]]];
