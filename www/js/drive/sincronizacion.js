@@ -20,7 +20,11 @@ const jget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}cat
 const S=Object.assign({on:0,n:{},sh:null,rh:null,kn:[],kf:[],gone:{},last:0,email:'',err:''},jget(LS,{}));
 S.st=Object.assign({d:{},x:{},g:{},m:null,lt:null,sl:null},S.st||{});
 const DEV=((navigator.userAgent.match(/Android [^;]+; ([^;)]+?)(?: Build|;|\))/)||[])[1]||'Equipo')+' '+(localStorage.getItem('lienzo-dev')||(()=>{const v=Math.random().toString(36).slice(2,5);localStorage.setItem('lienzo-dev',v);return v})());
-const persist=()=>{try{const n={};for(const k in S.n||{}){const{b,pb,...r}=S.n[k];n[k]=r}localStorage.setItem(LS,JSON.stringify({...S,n}))}catch(e){}};
+const persist=()=>{try{const n={};for(const k in S.n||{}){const{b,pb,...r}=S.n[k];n[k]=r}localStorage.setItem(LS,JSON.stringify({...S,n}))}catch(e){}saveDisk()};
+/* copia de la conexión en un archivo privado de la app: sigue ahí aunque el almacenamiento web se pierda al cerrar */
+const FSP=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem,DISK={path:'drive-sesion.json',directory:'DATA',encoding:'utf8'};
+let diskReady=false,diskQ=Promise.resolve();
+function saveDisk(){if(!diskReady||!FSP())return;diskQ=diskQ.then(()=>{const n={};for(const k in S.n||{}){const{b,pb,...r}=S.n[k];n[k]=r}return FSP().writeFile(Object.assign({data:JSON.stringify({s:{...S,n},t:tokGet()})},DISK))}).catch(e=>console.warn('drive/disco',e))}
 const cid=()=>CLIENT_ID_DEFAULT||localStorage.getItem(LSC)||'';
 const redir=()=>CFG0.redirect==='client'?'com.googleusercontent.apps.'+cid().replace('.apps.googleusercontent.com','')+':/oauth2redirect':APP_ID+':/oauth2redirect';
 const tell=t=>{try{toast(t)}catch(e){}};
@@ -35,7 +39,7 @@ const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)
 /* ---------- sesión ---------- */
 /* la sesión también queda en memoria, por si el almacenamiento del teléfono no deja guardarla */
 let tokMem=null,tokFail='';
-const tokGet=()=>tokMem||jget(LST,null),tokSet=t=>{tokMem=t;try{t?localStorage.setItem(LST,JSON.stringify(t)):localStorage.removeItem(LST);tokFail=''}catch(e){tokFail=String(e&&e.name||e)}};
+const tokGet=()=>tokMem||jget(LST,null),tokSet=t=>{tokMem=t;try{t?localStorage.setItem(LST,JSON.stringify(t)):localStorage.removeItem(LST);tokFail=''}catch(e){tokFail=String(e&&e.name||e)}saveDisk()};
 class AuthErr extends Error{}
 async function tokenReq(p){
  const r=await fetch(TOK,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(Object.assign({client_id:cid()},p))});
@@ -555,6 +559,9 @@ function mount(){
   manage()};
  ft.appendChild(b);paint()}
 mount();document.addEventListener('DOMContentLoaded',mount);
-if(S.on){setSt('ok');setTimeout(()=>kick(0),300)}
+(async()=>{
+ try{if(FSP()&&!(S.on&&tokGet())){const d=JSON.parse((await FSP().readFile(DISK)).data);
+  if(d&&d.s&&d.s.on&&d.t&&d.t.rt){Object.assign(S,d.s);tokMem=d.t}}}catch(e){/* todavía no hay copia */}
+ diskReady=true;if(S.on){saveDisk();setSt('ok');setTimeout(()=>kick(0),300)}})();
 window.lienzoDrive={run:cycle,sync:()=>kick(0),status:()=>({on:!!S.on,state,last:S.last,err:S.err}),_S:S,_dirty:DIRTY};
 })();

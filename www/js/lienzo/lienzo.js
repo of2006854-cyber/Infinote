@@ -448,7 +448,7 @@ let lib=null,ready=false;
 const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const cmpN=(a,b)=>a.name.localeCompare(b.name,'es');
 async function idbDel(k){const d=await idb;if(!d)return;try{d.transaction('i','readwrite').objectStore('i').delete(k)}catch(e){}}
-function saveLib(){if(!lib)return;try{localStorage.setItem('lienzo-lib',JSON.stringify(lib))}catch(e){}idbPut('lib',lib)}
+function saveLib(){if(!lib)return;lib.s=Date.now();try{localStorage.setItem('lienzo-lib',JSON.stringify(lib))}catch(e){}idbPut('lib',lib)}
 /* ===== notas grandes: se guardan por bloques y solo se reescribe lo que cambió =====
    El bloque se identifica por el contenido; los bloques nuevos, el índice y el borrado de los viejos van en UNA sola transacción. */
 const KNOWN=new Map(),BROKEN=new Set();
@@ -505,7 +505,7 @@ function setCur(){const n=lib&&lib.notes.find(x=>x.id===lib.cur),nm=n?n.name:'No
 async function goNote(id,sv){if(sv!==false&&ready)saveNow();ready=false;const d=await loadNote(id);lib.cur=id;applyNote(d);ready=true;saveLib();setCur()}
 async function init(){
  let L=null;try{L=JSON.parse(localStorage.getItem('lienzo-lib')||'null')}catch(e){}
- if(!L||!Array.isArray(L.notes)){const b=await idbGet('lib');L=b&&Array.isArray(b.notes)?b:null}
+ {const b=await idbGet('lib'),vale=x=>x&&Array.isArray(x.notes);if(!vale(L))L=null;if(vale(b)&&(!L||(b.s||0)>(L.s||0)))L=b} /* gana la lista de notas más reciente */
  if(!L||!L.notes.length){
   let d=null;if(strokes.length)d={strokes,view,dark,t:Date.now()};else{const st=await idbGet('state');if(st&&Array.isArray(st.strokes))d=st}
   const id=newId('n');lib={v:1,folders:[],notes:[{id,name:'Nota 1',f:null,t:Date.now()}],cur:id};
