@@ -2774,7 +2774,8 @@ addMenu();
 window.LienzoStudyIO={
  async pack(ids){await cardsReady;flushStudy();const slides={};for(const id of ids){try{const v=await kvGet('slides:'+id);if(v&&Array.isArray(v.slides)&&v.slides.length)slides[id]=v}catch(_){}}
 const exams={};for(const k of await kvKeys('exam:')){const v=await kvGet(k);if(Array.isArray(v)&&v.length)exams[String(k).slice(5)]=v}
-return{v:1,cards:CARDS,slides,exams,leitner:await ltPack()}},
+const prefs={};for(const k of ['cx-modo','cx-tema','lienzo-audio','lienzo-bg','lienzo-bomba','lienzo-coltab','lienzo-dots','lienzo-exam-mute','lienzo-fillpref','lienzo-hlcolor','lienzo-mini','lienzo-penbtn2','lienzo-pizarra','lienzo-pres-trans','lienzo-seg','lienzo-sonido','lienzo-tema','lienzo-txfont','lienzo-txhl','lienzo-txrel','lienzo-ui','lienzo-voz','lienzo-xp']){try{const v=localStorage.getItem(k);if(v!=null)prefs[k]=v}catch(_){}}
+ return{v:1,cards:CARDS,slides,exams,prefs,leitner:await ltPack()}},
  async unpack(st,idMap){await cardsReady;let nd=0,nc=0,ns=0;if(!st)return{nd,nc,ns};
   const src=st.cards;if(src&&Array.isArray(src.decks)){const have=new Set(CARDS.decks.map(x=>x.id)),added=[];for(const x of src.decks)if(x&&x.id&&!have.has(x.id)){CARDS.decks.push(x);have.add(x.id);added.push(x);nd++;nc+=(x.cards||[]).length}
    const ids=new Set(CARDS.decks.map(x=>x.id));for(const x of added)if(x.parent&&!ids.has(x.parent))x.parent=null;
@@ -2788,6 +2789,8 @@ return{v:1,cards:CARDS,slides,exams,leitner:await ltPack()}},
   const sl=st.slides||{};for(const k of Object.keys(sl)){const nid=idMap&&idMap[k];if(!nid)continue;try{await kvSet('slides:'+nid,sl[k]);ns+=(sl[k].slides||[]).length}catch(_){}}
   try{if(st.leitner)await ltMerge(st.leitner)}catch(_){}
   let ne=0,fallo=0;for(const[k,v]of Object.entries(st.exams||{})){try{if(!Array.isArray(v))continue;const key='exam:'+((idMap&&idMap[k])||k),ya=await kvGet(key)||[],ts=new Set(ya.map(e=>e.t)),nuevos=v.filter(e=>e&&!ts.has(e.t));if(nuevos.length){await kvSet(key,[...ya,...nuevos]);ne+=nuevos.length}}catch(_){fallo++}}
+  try{if(src){CARDS.ach={...(src.ach||{}),...(CARDS.ach||{})};CARDS.gmet={...(src.gmet||{}),...(CARDS.gmet||{})};CARDS.best=Math.max(CARDS.best||0,src.best||0);if(src.goal)CARDS.goal=src.goal;if(src.cfg)CARDS.cfg=src.cfg;if(CARDS.nc==null&&src.nc!=null)CARDS.nc=src.nc;saveCards('meta')}}catch(_){fallo++}
+  for(const[k,v]of Object.entries(st.prefs||{})){try{if(/^(lienzo-(?!drv|dev|lib|n-)|cx-)/.test(k)&&typeof v==='string')localStorage.setItem(k,v)}catch(_){fallo++}}
   return{nd,nc,ns,ne,fallo}}};
 /* ===== API para la sincronización con Google Drive (módulo drive-sync-js) ===== */
 window.lzEstBack=()=>{const nt=document.getElementById('nt');if(nt&&!nt.hidden){nt.hidden=true;return true}

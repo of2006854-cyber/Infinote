@@ -648,6 +648,7 @@ async function importAll(e){const f=e.target.files[0];e.target.value='';if(!f)re
   if(Array.isArray(st.biblio)){try{await blLoad();const ya=new Set((await blTx('readonly',s=>s.getAll())||[]).map(x=>x.id));let k=0;
    for(const x of st.biblio){if(!x||ya.has(x.id))continue;const o={...x,blob:await(await fetch(x.blob)).blob()};if(!await blTx('readwrite',t=>{t.put(o)}))throw new Error('biblioteca');BL.items.unshift(o);k++}
    sx+=', '+k+' de Biblioteca'}catch(_){bad++}}
+  if(st.prefs)sx+=', ajustes (cierra y abre la app)';
   saveLib();renderTree();toast('Copia restaurada: '+ok+' nota(s)'+sx+(bad?' ('+bad+' con error)':'')+' en «Restaurado»')}catch(err){toast('No se pudo restaurar la copia')}}
 $('ncur').onclick=()=>$('drw').classList.contains('on')?closeLib():openLib();$('scr').onclick=closeLib;$('dq').oninput=e=>{dQ=e.target.value;renderTree()};addEventListener('keydown',e=>{if(e.key==='Escape')closeLib()});
 $('lnn').onclick=()=>newNote((lib&&lib.notes.find(x=>x.id===lib.cur)||{}).f||null);
