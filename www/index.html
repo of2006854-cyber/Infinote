@@ -1304,9 +1304,12 @@ async function exportAll(){try{if(ready)saveNow();
  for(const n of lib.notes){let d;if(n.id===lib.cur)d={v:1,t:Date.now(),strokes:strokes.map(s=>({...s})),view,dark};else d=await loadNote(n.id);
   if(!d||!Array.isArray(d.strokes)){if(BROKEN.has(n.id))throw new Error('nota');continue}try{await hydX(d.strokes)}catch(_){}for(const s of d.strokes)if(s.img&&!s.src&&s.id)s.src=(await idbGet(s.id))||'';
   parts.push(new Blob([(cnt++?',\n':'')+JSON.stringify(n.id)+':'+JSON.stringify(d)]))}
- let study=null;try{if(window.LienzoStudyIO)study=await window.LienzoStudyIO.pack(lib.notes.map(n=>n.id))}catch(_){}
+ let study=null,falta=false;try{if(window.LienzoStudyIO)study=await window.LienzoStudyIO.pack(lib.notes.map(n=>n.id))}catch(_){falta=true}
+ study=study||{v:1};
+ try{if(window.LZNOTAS)study.notas=await window.LZNOTAS.todas()}catch(_){falta=true}
+ try{study.biblio=[];const bl=await blTx('readonly',s=>s.getAll());if(!bl)throw new Error('biblioteca');for(const x of bl){const data=await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(x.blob)});study.biblio.push({...x,blob:data})}}catch(_){falta=true}
  const head=JSON.stringify({app:'lienzo',format:'lienzo-backup',v:2,date:new Date().toISOString(),counts:{folders:lib.folders.length,notes:lib.notes.length},lib});
- await saveFile(new Blob([head.slice(0,-1)+',"notes":{\n',...parts,'\n},"study":'+JSON.stringify(study)+'}'],{type:'application/json'}),'lienzo-copia-de-seguridad-'+new Date().toISOString().slice(0,10)+'.json');lastBk=Date.now();bkNeed=false;$('sv').classList.remove('dirty')}catch(e){toast('No se pudo crear la copia de seguridad')}}
+ await saveFile(new Blob([head.slice(0,-1)+',"notes":{\n',...parts,'\n},"study":'+JSON.stringify(study)+'}'],{type:'application/json'}),'lienzo-copia-de-seguridad-'+new Date().toISOString().slice(0,10)+'.json');lastBk=Date.now();bkNeed=false;$('sv').classList.remove('dirty');if(falta)toast('Atención: la copia quedó incompleta. Inténtalo otra vez')}catch(e){toast('No se pudo crear la copia de seguridad')}}
 async function* fileLines(f){const rd=f.stream().getReader(),dec=new TextDecoder();let buf=[];for(;;){const{done,value}=await rd.read();if(done)break;let t=dec.decode(value,{stream:true}),i;while((i=t.indexOf('\n'))>=0){buf.push(t.slice(0,i));yield buf.join('');buf=[];t=t.slice(i+1)}if(t)buf.push(t)}buf.push(dec.decode());const last=buf.join('');if(last)yield last}
 /* copia grande en formato por líneas: devuelve {head, notas una a una, study}; null si es otro formato */
 async function openBackup(f){if(f.size<3e7||!f.stream)return null;const head=await f.slice(0,4e6).text(),i=head.indexOf('\n');
@@ -1330,7 +1333,15 @@ async function importAll(e){const f=e.target.files[0];e.target.value='';if(!f)re
    lib.notes.push(rec);idMap[n.id]=nid;ok++}catch(_){bad++}};
   if(d.each){try{await d.each(add)}catch(_){bad++}}
   for(const n of d.lib.notes)await add(n.id,d.notes&&d.notes[n.id]);
-  let sx='';try{if(d.study&&window.LienzoStudyIO){const q=await window.LienzoStudyIO.unpack(d.study,idMap);if(q.nc||q.ns)sx=' + '+q.nc+' tarjetas y '+q.ns+' diapositivas'}}catch(_){}
+  let sx='';try{if(d.study&&window.LienzoStudyIO){const q=await window.LienzoStudyIO.unpack(d.study,idMap);sx=' + '+q.nc+' tarjetas, '+q.ns+' diapositivas, '+(q.ne||0)+' exámenes';if(q.fallo)bad+=q.fallo}}catch(_){bad++}
+  const st=d.study||{};
+  if(window.LZNOTAS&&Array.isArray(st.notas)){try{const N=window.LZNOTAS,ya=await N.todas();let k=0;
+   for(const n of st.notas){if(!n)continue;if(ya.some(x=>x.c===n.c&&(x.t===n.t||x.t===n.t+' (copia)')))continue;
+    const choca=ya.some(x=>String(x.id)===String(n.id)),o=choca?{...n,id:typeof n.id==='number'?Date.now()+k:n.id+'-copia',t:n.t+' (copia)'}:n;await N.guardar(o);ya.push(o);k++}
+   sx+=', '+k+' notas de texto';N.refrescar()}catch(_){bad++}}
+  if(Array.isArray(st.biblio)){try{await blLoad();const ya=new Set((await blTx('readonly',s=>s.getAll())||[]).map(x=>x.id));let k=0;
+   for(const x of st.biblio){if(!x||ya.has(x.id))continue;const o={...x,blob:await(await fetch(x.blob)).blob()};if(!await blTx('readwrite',t=>{t.put(o)}))throw new Error('biblioteca');BL.items.unshift(o);k++}
+   sx+=', '+k+' de Biblioteca'}catch(_){bad++}}
   saveLib();renderTree();toast('Copia restaurada: '+ok+' nota(s)'+sx+(bad?' ('+bad+' con error)':'')+' en «Restaurado»')}catch(err){toast('No se pudo restaurar la copia')}}
 $('ncur').onclick=()=>$('drw').classList.contains('on')?closeLib():openLib();$('scr').onclick=closeLib;$('dq').oninput=e=>{dQ=e.target.value;renderTree()};addEventListener('keydown',e=>{if(e.key==='Escape')closeLib()});
 $('lnn').onclick=()=>newNote((lib&&lib.notes.find(x=>x.id===lib.cur)||{}).f||null);
@@ -7232,18 +7243,23 @@ function addMenu(){
  else{const f=E('div');f.style.cssText='position:fixed;right:10px;bottom:10px;z-index:7;display:flex;gap:6px';for(const c of g.children)f.append(c.firstChild);document.body.appendChild(f)}}
 addMenu();
 window.LienzoStudyIO={
- async pack(ids){await cardsReady;flushStudy();const slides={};for(const id of ids){try{const v=await kvGet('slides:'+id);if(v&&Array.isArray(v.slides)&&v.slides.length)slides[id]=v}catch(_){}}return{v:1,cards:CARDS,slides,leitner:await ltPack()}},
+ async pack(ids){await cardsReady;flushStudy();const slides={};for(const id of ids){try{const v=await kvGet('slides:'+id);if(v&&Array.isArray(v.slides)&&v.slides.length)slides[id]=v}catch(_){}}
+const exams={};for(const k of await kvKeys('exam:')){const v=await kvGet(k);if(Array.isArray(v)&&v.length)exams[String(k).slice(5)]=v}
+return{v:1,cards:CARDS,slides,exams,leitner:await ltPack()}},
  async unpack(st,idMap){await cardsReady;let nd=0,nc=0,ns=0;if(!st)return{nd,nc,ns};
   const src=st.cards;if(src&&Array.isArray(src.decks)){const have=new Set(CARDS.decks.map(x=>x.id)),added=[];for(const x of src.decks)if(x&&x.id&&!have.has(x.id)){CARDS.decks.push(x);have.add(x.id);added.push(x);nd++;nc+=(x.cards||[]).length}
    const ids=new Set(CARDS.decks.map(x=>x.id));for(const x of added)if(x.parent&&!ids.has(x.parent))x.parent=null;
    if(!CARDS.spd&&src.spd)CARDS.spd=src.spd;
-   if(nd){for(const x of added)if(!Array.isArray(x.cards))x.cards=[];migrate(CARDS);
-    const mine=new Set(added.flatMap(x=>x.cards.map(c=>c.id))),lg=CARDS.log,seen=new Set(lg.map(l=>l[0]+'|'+l[1]));
+   const todas=new Set(CARDS.decks.flatMap(d=>(d.cards||[]).map(c=>c.id))),vuelven=[];
+   for(const x of src.decks){const d=x&&CARDS.decks.find(q=>q.id===x.id);if(!d||d===x)continue;if(!Array.isArray(d.cards))d.cards=[];for(const c of x.cards||[])if(c&&c.id&&!todas.has(c.id)){d.cards.push(c);todas.add(c.id);vuelven.push(c);nc++}}
+   if(nd||vuelven.length){for(const x of added)if(!Array.isArray(x.cards))x.cards=[];migrate(CARDS);
+    const mine=new Set([...added.flatMap(x=>x.cards),...vuelven].map(c=>c.id)),lg=CARDS.log,seen=new Set(lg.map(l=>l[0]+'|'+l[1]));
     for(const l of Array.isArray(src.log)?src.log:[])if(Array.isArray(l)&&mine.has(l[1])&&!seen.has(l[0]+'|'+l[1])){seen.add(l[0]+'|'+l[1]);lg.push(l)}
     lg.sort((a,b)=>a[0]-b[0]);trimLog(lg);SV.all=true;SV.dirty=true;SV.logFrom=0;await persistCards()}}
   const sl=st.slides||{};for(const k of Object.keys(sl)){const nid=idMap&&idMap[k];if(!nid)continue;try{await kvSet('slides:'+nid,sl[k]);ns+=(sl[k].slides||[]).length}catch(_){}}
   try{if(st.leitner)await ltMerge(st.leitner)}catch(_){}
-  return{nd,nc,ns}}};
+  let ne=0,fallo=0;for(const[k,v]of Object.entries(st.exams||{})){try{if(!Array.isArray(v))continue;const key='exam:'+((idMap&&idMap[k])||k),ya=await kvGet(key)||[],ts=new Set(ya.map(e=>e.t)),nuevos=v.filter(e=>e&&!ts.has(e.t));if(nuevos.length){await kvSet(key,[...ya,...nuevos]);ne+=nuevos.length}}catch(_){fallo++}}
+  return{nd,nc,ns,ne,fallo}}};
 /* ===== API para la sincronización con Google Drive (módulo drive-sync-js) ===== */
 window.lzEstBack=()=>{const nt=document.getElementById('nt');if(nt&&!nt.hidden){nt.hidden=true;return true}
  const m=[...document.querySelectorAll('.es-md')].pop();
