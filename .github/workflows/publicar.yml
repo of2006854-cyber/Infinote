@@ -1,4 +1,4 @@
-name: Publicar Lienzo
+name: Publicar InfiNote
 
 # Se ejecuta solo cada vez que cambias algo en el repositorio (por ejemplo www/index.html).
 #  - Siempre: revisa el HTML, empaqueta la parte web y la publica para que las apps la descarguen.
@@ -59,7 +59,8 @@ jobs:
           PREV_CODE="$(jq -r '.native.versionCode // 0' _prev/version.json)"
 
           BUILD_APK=false
-          if [ "$FP" != "$PREV_FP" ] || [ "${{ inputs.forzar_apk }}" = "true" ]; then BUILD_APK=true; fi
+          PREV_URL="$(jq -r '.native.url // ""' _prev/version.json)"
+          if [[ "$PREV_URL" != */InfiNote.apk ]] || [ "$FP" != "$PREV_FP" ] || [ "${{ inputs.forzar_apk }}" = "true" ]; then BUILD_APK=true; fi
           if [ "$BUILD_APK" = "true" ]; then NATIVE_CODE="$(( $(date -u +%s) / 60 ))"; else NATIVE_CODE="$PREV_CODE"; fi
 
           echo "web=$WEB"               >> "$GITHUB_OUTPUT"
@@ -115,7 +116,7 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace \
             -Pvcode=${{ steps.v.outputs.native_code }} \
             -Pvname=1.0.${{ github.run_number }}
-          cp app/build/outputs/apk/debug/app-debug.apk ../out/Lienzo.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/InfiNote.apk
 
       # ---------- Publicar ----------
       - name: Empaquetar la parte web
@@ -135,11 +136,11 @@ jobs:
           NOTES="$(git log -1 --pretty=%s)"
 
           if [ "${{ steps.v.outputs.build_apk }}" = "true" ]; then
-            APKSHA="$(sha256sum out/Lienzo.apk | cut -d' ' -f1)"
+            APKSHA="$(sha256sum out/InfiNote.apk | cut -d' ' -f1)"
             NATIVE="$(jq -n \
               --argjson code "${{ steps.v.outputs.native_code }}" \
               --arg name "1.0.${{ github.run_number }}" \
-              --arg url "$BASE/Lienzo.apk" --arg sha "$APKSHA" \
+              --arg url "$BASE/InfiNote.apk" --arg sha "$APKSHA" \
               --arg fp "${{ steps.v.outputs.fp }}" --arg notes "$NOTES" \
               '{versionCode:$code,versionName:$name,url:$url,sha256:$sha,fingerprint:$fp,notes:$notes}')"
           else
@@ -159,14 +160,14 @@ jobs:
           set -euo pipefail
           WEB="${{ steps.v.outputs.web }}"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "Lienzo · actualizaciones automáticas" \
-            --notes "No borres esta publicación: la app Lienzo la lee para actualizarse sola. Aquí está también el último APK (Lienzo.apk)." \
+            --title "InfiNote · actualizaciones automáticas" \
+            --notes "No borres esta publicación: la app InfiNote la lee para actualizarse sola. Aquí está también el último APK (InfiNote.apk)." \
             --target "$GITHUB_SHA"
 
           # 1) primero los archivos pesados, 2) al final version.json (así nadie ve una versión a medias)
           gh release upload "$TAG" "out/lienzo-web-$WEB.zip" --clobber
           if [ "${{ steps.v.outputs.build_apk }}" = "true" ]; then
-            gh release upload "$TAG" out/Lienzo.apk --clobber
+            gh release upload "$TAG" out/InfiNote.apk --clobber
           fi
           # quitar paquetes web viejos
           { gh release view "$TAG" --json assets -q '.assets[].name' | grep '^lienzo-web-' | grep -v "$WEB" || true; } | while read -r A; do
@@ -177,10 +178,10 @@ jobs:
       - name: Resumen
         run: |
           {
-            echo "### Lienzo publicado"
+            echo "### InfiNote publicado"
             echo "- Versión web: \`${{ steps.v.outputs.web }}\`"
             if [ "${{ steps.v.outputs.build_apk }}" = "true" ]; then
-              echo "- **APK nuevo compilado** (hubo cambios nativos): descárgalo en Releases → *Lienzo · actualizaciones automáticas* → \`Lienzo.apk\`, o espera a que la app te avise."
+              echo "- **APK nuevo compilado** (hubo cambios nativos): descárgalo en Releases → *InfiNote · actualizaciones automáticas* → \`InfiNote.apk\`, o espera a que la app te avise."
             else
               echo "- Sin cambios nativos: no hace falta APK. Las apps descargan la parte web solas al abrirse."
             fi
