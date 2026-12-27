@@ -1,0 +1,4 @@
+
+/* nota y carpeta del mismo tamaño en la lista */
+:root[data-theme] #drw #dsc .it .tl .nic{width:19px;height:19px}
+:root[data-theme] #drw #dsc .it .tl.fl>svg{width:22px;height:22px;flex:none}

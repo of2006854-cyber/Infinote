@@ -1,0 +1,19 @@
+
+#pop:has(>.mm){background:var(--mm-bg,#141416);border-radius:20px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.pp.wide.mm{width:min(320px,calc(100vw - 40px));gap:0}
+.mm>.ph2:first-child{font-size:15px;font-weight:700;text-transform:none;letter-spacing:0;color:#f4f4f5;padding:2px 6px}
+.mm>.ph2{font-size:11.5px;font-weight:600;text-transform:none;letter-spacing:.01em;color:#a1a1aa;padding:8px 6px 4px}
+.mm .mg{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 2px;padding:8px 3px;background:#1d1d21;border:1px solid #2a2a30;border-radius:14px}
+.mm .mg.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.mm .mc{gap:4px;min-width:0}
+.mm .mc button,.mm .mc #zl,.mm .mc #pdf{--c:#d4d4d8;width:38px;height:38px;border-radius:12px;border:1px solid transparent;color:var(--c)!important;background:rgba(255,255,255,.06)!important;background:color-mix(in srgb,var(--c) 15%,transparent)!important;transition:transform .12s}
+.mm .mc button:active{transform:scale(.92)}
+.mm .mc button:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.mm .mc button svg{width:20px;height:20px;filter:none}
+.mm .mc #zl{font-size:11px;font-weight:700}
+.mm .mc button[aria-pressed="true"]{background:var(--c)!important;color:#141416!important;box-shadow:0 4px 14px rgba(0,0,0,.35)!important}
+.mm .lb{font-size:10px;font-weight:500;color:#d4d4d8;opacity:1;line-height:1.2}
+.mm .mg.danger{display:block;padding:0;background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.28)}
+.mm .danger .mc{flex-direction:row;gap:10px;padding:2px 8px}
+.mm .danger .mc button{background:none!important;width:32px;height:32px}
+.mm .danger .lb{flex:1;text-align:left;font-size:12.5px;font-weight:600;color:#fca5a5;padding:8px 0}

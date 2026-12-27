@@ -1,0 +1,39 @@
+
+:root[data-theme][data-theme] :is(#tb-pen,#tb-hl,#tb-fill,#tb-eraser,#tb-thk) svg{color:var(--ui-t);width:24px;height:24px}
+:root[data-theme][data-theme] #tb-eraser svg{color:#8a8d93}
+:root[data-theme="dark"][data-theme] :is(#tb-pen,#tb-hl) svg{color:#000;width:26px;height:26px}
+:root[data-theme="light"][data-theme] :is(#tb-pen,#tb-hl) svg{color:#000;width:26px;height:26px}
+:root[data-theme][data-theme] .tb :is(#tb-pen,#tb-hl){width:38px;height:38px;border-radius:50%}
+:root[data-theme="light"][data-theme] :is(#ncur,#tb-view,#tb-un,#tb-re,#tb-menu,#tb-more) svg{color:#2c2c2b}
+:root[data-theme="dark"][data-theme] :is(#ncur,#tb-view,#tb-un,#tb-re,#tb-menu,#tb-more) svg{color:#f0efed}
+:root[data-theme="light"][data-theme] #tb-eraser svg{color:#000;opacity:1;width:26px;height:26px}
+:root[data-theme="dark"][data-theme] #tb-eraser svg{color:#000;opacity:1;width:26px;height:26px}
+/* menú de selección: iconos de línea como la barra */
+:root[data-theme][data-theme] :is(#sbar,#sbfly) .cxi{background:none;box-shadow:none;border:0;text-shadow:none;color:var(--c)}
+:root[data-theme][data-theme] :is(#sbar,#sbfly) .cxi svg{width:22px;height:22px;filter:none}
+/* panel lateral con el fondo tipo Notion */
+:root[data-theme="dark"][data-theme] :is(#drw,#drw .dft,#drw #lzaj){background:#191919!important}
+:root[data-theme="light"][data-theme] :is(#drw,#drw .dft,#drw #lzaj){background:#fff!important}
+/* lo seleccionado en las ventanas: grises suaves, el texto siempre se lee */
+:root[data-theme="light"][data-theme] #pop :is([aria-pressed="true"],[aria-selected="true"]):not(.sw){background:#e2e2e2!important;color:#0f0f0f!important;box-shadow:inset 0 0 0 2px #616161!important}
+:root[data-theme="dark"][data-theme] #pop :is([aria-pressed="true"],[aria-selected="true"]):not(.sw){background:#616161!important;color:#fff!important;box-shadow:inset 0 0 0 1.5px #b3b3b3!important}
+:root[data-theme="light"][data-theme] #pop :is([aria-pressed="true"],[aria-selected="true"]):not(.sw) *{color:#0f0f0f!important}
+:root[data-theme="dark"][data-theme] #pop :is([aria-pressed="true"],[aria-selected="true"]):not(.sw) *{color:#fff!important}
+/* panel redondeado y «Nota nueva» como el resto del sistema */
+:root[data-theme][data-theme] #drw{border-radius:0 24px 24px 0!important;overflow:hidden}
+:root[data-theme][data-theme] #drw .dft button{border-radius:14px!important;box-shadow:none!important}
+:root[data-theme="light"][data-theme] #drw .dft #lnn{background:#ececec!important;color:#0f0f0f!important;border:1px solid #b3b3b3!important}
+:root[data-theme="dark"][data-theme] #drw .dft #lnn{background:#333!important;color:#f0efed!important;border:1px solid #616161!important}
+:root[data-theme][data-theme] #drw .dft #lnn *{color:inherit!important}
+#tb-fill{box-shadow:none!important}
+/* todos los iconos de la barra al mismo tamaño */
+:root[data-theme][data-theme] #tb button svg{width:24px!important;height:24px!important}
+:root[data-theme="light"][data-theme] :is(#tb-pen,#tb-hl,#tb-eraser,#tb-fill) svg{color:#000}
+:root[data-theme="dark"][data-theme] :is(#tb-pen,#tb-hl,#tb-eraser,#tb-fill) svg{color:#f0efed}
+/* arco con el color de relleno */
+:root[data-theme][data-theme] #tb #tb-fill{width:38px;height:38px;border-radius:50%;box-shadow:inset 0 -5px 0 var(--fillc,transparent)!important}
+#tb-thk i{display:none!important}
+/* modo claro: la fila elegida en el panel ya no queda negra */
+:root[data-theme="light"][data-theme] #drw #dsc :is(.dr,.it){background:transparent!important}
+:root[data-theme="light"][data-theme] #drw #dsc :is(.dr:hover,.it:hover,.it.cur){background:var(--sel)!important}
+:root[data-theme="light"][data-theme] #drw #dsc .it button{background:transparent!important;color:var(--ui-t)!important;opacity:1}

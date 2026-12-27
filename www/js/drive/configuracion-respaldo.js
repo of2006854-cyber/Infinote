@@ -1,0 +1,1 @@
+window.LIENZO_CONFIG=window.LIENZO_CONFIG||{};

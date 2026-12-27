@@ -1,0 +1,25 @@
+
+/* Tu diseño de siempre: solo un toque de color suave en los íconos que eran blancos */
+#tb-menu,.dft #lim{--k:#8ab4e8}#tb-un,#tb-re,#tb-more{--k:#a9b6d3}
+#laj{--k:#b7a6e0}#lbk{--k:#8ab4e8}#lrs{--k:#e3bd7a}#lcd{--k:#7fcfc0}#lzaj .lz-x{--k:#c9a6d6}
+#dsc>.dr.hd:nth-child(1){--k:#8ab4e8}#dsc>.dr.hd:nth-child(2){--k:#e09aa8}#dsc>.dr.hd.fo{--k:#e3bd7a}
+:root[data-theme="light"] :is(#tb-menu,.dft #lim,#lbk){--k:#3f6ea8}
+:root[data-theme="light"] :is(#tb-un,#tb-re){--k:#55648a}
+:root[data-theme="light"] #laj{--k:#6d5a9e}:root[data-theme="light"] #lrs,:root[data-theme="light"] #dsc>.dr.hd.fo{--k:#9a6f22}
+:root[data-theme="light"] #lcd{--k:#2b7d70}:root[data-theme="light"] #lzaj .lz-x{--k:#85568f}
+:root[data-theme="light"] #dsc>.dr.hd:nth-child(1){--k:#3f6ea8}:root[data-theme="light"] #dsc>.dr.hd:nth-child(2){--k:#a84f62}
+:root[data-theme][data-theme] :is(#tb-menu,#tb-un,#tb-re) svg{color:var(--k)}
+:root[data-theme][data-theme] #drw .dft :is(#lim,#laj,#lbk,#lrs,#lcd,.lz-x) svg{color:var(--k)}
+:root[data-theme][data-theme] #drw #dsc>.dr.hd>svg:first-child{color:var(--k)}
+#tb-view,#ncur{--k:#8ab4e8}#tb-pen{--k:#6fd3a8}#tb-hl{--k:#ecc66a}#tb-eraser{--k:#ee9cb0}#tb-fill{--k:#f0ac7a}#tb-lasso{--k:#b3a4e4}
+#tb-text{--k:#7ec8e8}#tb-note{--k:#e8cb62}#tb-img{--k:#d3a2e4}#tb-link{--k:#8fb0ee}#tb-aud{--k:#a3d377}#tb-shape{--k:#72cfc6}#tb-laser{--k:#ee8f8f}
+:root[data-theme="light"] :is(#tb-view,#ncur){--k:#3f6ea8}:root[data-theme="light"] #tb-pen{--k:#2c8564}:root[data-theme="light"] #tb-hl,:root[data-theme="light"] #tb-note{--k:#9c7414}:root[data-theme="light"] #tb-eraser{--k:#b04f68}:root[data-theme="light"] #tb-fill{--k:#b0602c}:root[data-theme="light"] #tb-lasso{--k:#66549f}
+:root[data-theme="light"] #tb-text{--k:#2a7596}:root[data-theme="light"] #tb-img{--k:#88509c}:root[data-theme="light"] #tb-link{--k:#4361a6}:root[data-theme="light"] #tb-aud{--k:#557f2c}:root[data-theme="light"] #tb-shape{--k:#24776f}:root[data-theme="light"] #tb-laser{--k:#ac4444}
+:root[data-theme][data-theme] :is(#ncur,#tb-view,#tb-pen,#tb-hl,#tb-eraser,#tb-fill,#tb-lasso,#tb-text,#tb-note,#tb-img,#tb-link,#tb-aud,#tb-shape,#tb-laser) svg{color:var(--k)}
+.dft #laj{flex:1 1 100%;min-height:36px}
+#lzaj{position:absolute;inset:0;z-index:5;background:var(--ui);color:var(--ui-t);display:flex;flex-direction:column;gap:10px;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 16px}
+#lzaj[hidden]{display:none}
+#drw #lzaj button{flex:0 0 auto;width:100%;min-height:48px;justify-content:flex-start;gap:12px;padding:0 14px;font-size:14px;white-space:normal;text-align:left}
+#drw #lzaj button svg{width:20px;height:20px}
+#lzaj h3{margin:4px 2px 0;font-size:13px;color:var(--mut);font-weight:600}
+#drw #lzaj .lz-back{min-height:44px;font-size:17px;font-weight:700;background:none;border:0!important;padding:0 4px}

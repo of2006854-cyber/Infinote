@@ -239,7 +239,7 @@ function panel() {
   sc.onclick = function (e) { if (e.target === sc) cerrar(); };
   function fila(a, b) { var r = D.createElement('div'); r.className = 'r'; var x = D.createElement('span'); x.textContent = a; var y = D.createElement('b'); y.textContent = b; r.append(x, y); return r; }
   function btn(t, fn, pri) { var b = D.createElement('button'); b.textContent = t; if (pri) b.className = 'pri'; b.onclick = fn; return b; }
-  var h = D.createElement('h3'); h.textContent = 'Actualizaciones de Lienzo';
+  var h = D.createElement('h3'); h.textContent = 'Actualizaciones de InfiNote';
   var e = D.createElement('div'); e.className = 'e'; e.id = 'lota-e'; e.textContent = estado;
   var bs = D.createElement('div'); bs.className = 'b';
   bs.append(btn('Buscar actualizaciones', function () { comprobar(true); }));
@@ -262,7 +262,7 @@ function pintarBoton() {
 
 function montarBoton() {
   var ft = D.querySelector('.dft'); if (!ft || D.getElementById('lota')) return !!D.getElementById('lota');
-  var b = D.createElement('button'); b.id = 'lota'; b.title = 'Actualizaciones de Lienzo'; b.style.flex = '1 1 100%';
+  var b = D.createElement('button'); b.id = 'lota'; b.title = 'Actualizaciones de InfiNote'; b.style.flex = '1 1 100%';
   b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg><span>Actualizaciones</span>';
   b.onclick = panel; ft.appendChild(b); pintarBoton(); return true;
 }

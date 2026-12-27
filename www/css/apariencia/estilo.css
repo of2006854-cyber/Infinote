@@ -1,0 +1,22 @@
+
+/* Colores e íconos estilo Samsung Notes: solo la interfaz, la hoja no cambia */
+:root[data-theme]{--ui:#252525;--ui-t:#f4f4f4;--mut:#9a9a9a;--line:#3a3a3a;--hover:#3a3a3a;--card:#2e2e2e;--acc:#f4f4f4;--acc-t:#1b1b1b;--sel:#4a4a4a}
+:root[data-theme="light"]{--ui:#fcfcfc;--ui-t:#252525;--mut:#6b6b6b;--line:#e2e2e2;--hover:#ececec;--card:#f2f2f2;--acc:#252525;--acc-t:#ffffff;--sel:#e6e6e6;color-scheme:light}
+:root[data-theme] .tb{background:var(--ui);border-bottom:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.10)!important}
+:root[data-theme] .tb .sep{background:var(--line)}:root[data-theme] .tb .stk{border-color:var(--line);background:var(--ui)}
+:root[data-theme] .tb button{color:var(--ui-t);--ic:var(--ui-t);border-radius:50%}
+:root[data-theme] .tb button[aria-pressed="true"]:not(.sw){background:var(--sel);color:var(--ui-t);box-shadow:none}
+:root[data-theme] #pop,:root[data-theme] #drw{background:var(--ui);color:var(--ui-t);border-color:var(--line)}
+:root[data-theme] #pop .mg{background:var(--card);border-color:var(--line)}
+:root[data-theme="light"] #pop :is(h2,h3,h4,b,span,small,label,.mc,.mc button){color:var(--ui-t)}
+:root[data-theme="light"] #drw :is(div,span,b,small,p,label,input,button){color:var(--ui-t);border-color:var(--line)}
+:root[data-theme="light"] #drw input,:root[data-theme="light"] #drw button:not(.ni){background-color:transparent}
+:root[data-theme="light"] #drw [class*="act"],:root[data-theme="light"] #drw [aria-current="true"]{background:var(--sel)}
+:root[data-theme="light"] #pop .ph2{color:var(--ui-t)}
+:root[data-theme="light"] #drw svg{color:var(--ui-t);opacity:1}
+:root[data-theme="light"] #drw .dr .cnt{background:var(--sel);color:var(--ui-t)}
+:root[data-theme="light"] #drw #lnn{background:var(--acc)}
+:root[data-theme="light"] #drw #lnn :is(span,svg){color:var(--acc-t)}
+:root[data-theme="light"] #pop .mg svg{filter:brightness(.6) saturate(1.4)}
+:root[data-theme="light"] #pop .mg :is(div,i,em,strong){color:var(--ui-t)}
+:root[data-theme="light"] #pop #zl{color:var(--ui-t)}

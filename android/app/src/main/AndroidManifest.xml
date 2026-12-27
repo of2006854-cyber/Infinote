@@ -27,17 +27,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.lienzo.app" />
+                <data android:scheme="com.infinote.app" />
             </intent-filter>
-        
-            <!-- LIENZO-OAUTH-START -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.googleusercontent.apps.659020734023-k4ha3ncsmlav99kn1sao945olrq7fal6" />
-            </intent-filter>
-            <!-- LIENZO-OAUTH-END -->
         </activity>
 
         <provider

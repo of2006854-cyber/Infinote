@@ -1,6 +1,6 @@
-/* Configuracion de Google Drive (YA LISTA). El mismo ID tambien esta dentro de index.html. */
+/* Copia de pruebas: Drive desactivado para no tocar los datos de la app real. */
 window.LIENZO_CONFIG={
-  clientId:"659020734023-k4ha3ncsmlav99kn1sao945olrq7fal6.apps.googleusercontent.com",
-  appId:"com.lienzo.app",
+  clientId:"",
+  appId:"com.infinote.app",
   redirect:"client"
 };

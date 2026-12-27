@@ -1,0 +1,9 @@
+
+/* v248: examen con progreso guardado: Comenzar / Continuar / Reiniciar */
+.es-root .xm-w.xm-home .xm-act.ses{flex-wrap:wrap}
+.es-root .xm-w.xm-home .xm-act.ses button.xm-go{flex:1 1 100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.es-root .xm-w.xm-home .xm-act button.xm-rs{flex:1 1 0;min-width:0;min-height:42px;height:42px;padding:0 14px;border-radius:12px;background:#ffffff0f;border:1px solid #ffffff33;color:#ffd7a8;font-size:14px;font-weight:700;gap:8px;display:flex;align-items:center;justify-content:center}
+.es-root .xm-w.xm-home .xm-act button.xm-rs:active{background:#ffffff26}
+.es-root .xm-w.xm-home .xm-act button.xm-go{display:flex;align-items:center;justify-content:center}
+.es-root .xm-w.xm-home .xm-pbar{height:6px;border-radius:6px;background:#ffffff1f;overflow:hidden;margin:-4px 0 12px}
+.es-root .xm-w.xm-home .xm-pbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#3fc6bc,#f5c518);min-width:4px}

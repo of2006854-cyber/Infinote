@@ -1,0 +1,25 @@
+
+/* v230: Mis examenes compacto, colores del examen */
+.es-root .xm-w.xm-home{background:linear-gradient(#6d0f42,#4a0830 55%,#24031a);color:#fff}
+.es-root .xm-w.xm-home .xm-hd{background:transparent;border:0;box-shadow:none;color:#fff;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;border-bottom:1px solid #ffffff1a}
+.es-root .xm-w.xm-home .xm-hd button.xm-ib{width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:#ffffff14;border:1px solid #ffffff33;color:#fff}
+.es-root .xm-w.xm-home .xm-ht b{font-size:18px;line-height:1.25;color:#fff}
+.es-root .xm-w.xm-home .xm-ht small{font-size:12px;color:#e5c4d5}
+.es-root .xm-w.xm-home .xm-sc{background:transparent;padding:14px;gap:12px}
+.es-root .xm-w.xm-home .xm-row{margin:0;align-items:center}
+.es-root .xm-w.xm-home .xm-row h2{margin:0;font-size:15px;font-weight:700;color:#fff}
+.es-root .xm-w.xm-home .xm-badge{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:20px}
+.es-root .xm-w.xm-home .xm-badge.b{background:#0005;color:#f5c518}
+.es-root .xm-w.xm-home .xm-badge.g{background:#0fb8ab33;color:#7ff0e6}
+.es-root .xm-w.xm-home .xm-card{background:#2b0920d9;border:1px solid #ffffff1f;border-radius:16px;padding:14px;box-shadow:0 6px 16px #0004;margin:0;flex-shrink:0}
+.es-root .xm-w.xm-home .xm-ctop{margin:0}
+.es-root .xm-w.xm-home .xm-card button.xm-ib.sm{width:34px;height:34px;min-height:34px;background:transparent;border:0;color:#e5c4d5}
+.es-root .xm-w.xm-home .xm-card h3{margin:8px 0 2px;font-size:16px;line-height:1.3;color:#fff}
+.es-root .xm-w.xm-home .xm-card .xm-meta{margin:0 0 12px;font-size:12px;color:#d9b3c7}
+.es-root .xm-w.xm-home .xm-act{gap:8px;margin:0}
+.es-root .xm-w.xm-home .xm-act button.xm-go,.es-root .xm-w.xm-home button.xm-imp{min-height:42px;height:42px;padding:0 14px;font-size:14px;font-weight:700;border-radius:12px;gap:8px;color:#fff;border:0}
+.es-root .xm-w.xm-home .xm-act button.xm-go{background:linear-gradient(#3fc6bc,#0e9c93);box-shadow:0 3px 0 #07524d}
+.es-root .xm-w.xm-home .xm-act button.xm-ib.outline{width:42px;height:42px;min-height:42px;border-radius:12px;background:#ffffff0f;border:1px solid #ffffff33;color:#ffb4c4}
+.es-root .xm-w.xm-home button.xm-imp{flex-shrink:0;background:linear-gradient(#f0932f,#d96f0a);box-shadow:0 3px 0 #7c3f05;margin-bottom:4px}
+.es-root .xm-w.xm-home .xm-pi,.es-root .xm-w.xm-home .xm-pi svg{width:18px;height:18px}
+.es-root .xm-w.xm-home .xm-empty{background:#2b0920d9;border-color:#ffffff1f;color:#fff;font-size:13px}

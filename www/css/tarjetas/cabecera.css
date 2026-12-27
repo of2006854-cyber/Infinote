@@ -1,0 +1,8 @@
+
+/* v210: salir y vista del alumno, pequeños sobre los colores */
+.es-root .tc-top{display:flex;gap:2px;justify-content:center}
+.es-root.tc-scr .tc-top .tc-mini,.es-root.tc-scr.tc-full .tc-top .tc-exit{position:relative!important;left:auto!important;top:auto!important;width:23px!important;height:26px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:8px!important;display:grid;place-items:center;color:#fff;background:#222!important;opacity:1!important}
+.es-root.tc-scr .tc-top .tc-mini.on{background:#fff!important;color:#111}
+.es-root.tc-scr .tc-top button svg{width:15px!important;height:15px!important}
+.es-root.tc-scr .tc-top button::before{content:"";position:absolute;inset:-6px 0}
+.es-root.tc-scr.tc-full .tc-bar{gap:9px;padding:8px 4px}

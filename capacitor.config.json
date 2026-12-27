@@ -1,6 +1,6 @@
 {
-  "appId": "com.lienzo.app",
-  "appName": "Lienzo infinito",
+  "appId": "com.infinote.app",
+  "appName": "InfiNote",
   "webDir": "www",
   "server": { "androidScheme": "https" },
   "plugins": {

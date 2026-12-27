@@ -4,7 +4,7 @@ android {
     namespace "com.lienzo.app"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.lienzo.app"
+        applicationId "com.infinote.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // GitHub Actions pasa -Pvcode y -Pvname; en local usa la hora (siempre sube: se instala encima)

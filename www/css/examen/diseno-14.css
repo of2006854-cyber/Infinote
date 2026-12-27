@@ -1,0 +1,26 @@
+
+/* v227: pantalla completa, cabecera arriba, correcto/incorrecto */
+.es-root.xq-full{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important}
+.es-root .xm-w.xq .xm-sc{padding-top:6px}
+.es-root .xq .xq-tools{position:relative;left:auto;bottom:auto}
+.es-root .xm-w.xq button.xq-op.ok,.es-root .xm-w.xq button.xq-op.no{opacity:1!important}
+.es-root .xq-res{position:absolute;inset:0;display:grid;place-items:center;border-radius:14px;font-size:calc(14px + 9px*var(--f));font-weight:800;color:#fff;animation:xmup .2s}
+.es-root .xm-w.xq button.xq-op{transition:opacity .3s,transform .3s,filter .3s}
+.es-root .xm-w.xq .done button.xq-op.dim{opacity:.18!important;transform:scale(.95);filter:grayscale(1)}
+.es-root .xm-w.xq button.xq-op.ok{animation:xqok .6s ease-out;box-shadow:0 0 0 3px #fff,0 0 22px 4px #22c55e}
+.es-root .xm-w.xq button.xq-op.no{animation:xmsh .35s 2;box-shadow:0 0 0 3px #fff,0 0 16px 2px #ff2d55}
+.es-root .xm-w.xq .done button.ok::after,.es-root .xm-w.xq .done button.no::after{position:absolute;right:8px;top:50%;translate:0 -50%;width:26px;height:26px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:900;animation:xqin .35s .1s both}
+.es-root .xm-w.xq .done button.ok::after{content:'✓';color:#12824a}
+.es-root .xm-w.xq .done button.no::after{content:'✕';color:#d6003c}
+.es-root .xm-w.xq button.xq-op{padding-left:40px;padding-right:40px;flex-shrink:0}
+.es-root.xq-full .xm-w.xq{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;margin:0 auto;box-sizing:border-box}
+.es-root .xm-w.xq .xq-tools{position:sticky;bottom:0;z-index:3;flex-shrink:0;min-height:calc(14px + 44px*var(--f))}
+@media (min-width:600px){.es-root .xm-w.xq{max-width:900px}}
+@media (orientation:landscape) and (min-width:600px){.es-root .xm-w.xq{max-width:1100px}.es-root .xm-w.xq .xq-opts{display:grid;grid-template-columns:1fr 1fr;align-content:start}}
+.es-root .xq-skip{position:absolute;bottom:3px;left:0;right:0;text-align:center;color:#fff;opacity:.8;font-size:11px;z-index:2}
+@keyframes xqok{40%{transform:scale(1.05)}}
+@keyframes xqin{from{transform:scale(0) rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){.es-root .xm-w.xq button.xq-op,.es-root .xm-w.xq button::after{animation:none!important;transition:none}}
+.es-root .xq-res.ok{background:#12824a}.es-root .xq-res.no{background:#c00035}
+
+.es-root .xm-w,.es-root .xm-w.xq{width:100%!important;max-width:none!important}

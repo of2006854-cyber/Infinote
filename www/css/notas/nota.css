@@ -1,0 +1,4 @@
+
+#dsc .it .tl:not(.fl){display:flex;align-items:center;gap:10px;text-align:left}
+#dsc .it .tl .nic{flex:none;color:#8ab4e8}
+:root[data-theme="light"] #dsc .it .tl .nic{color:#3f6ea8}

@@ -1,0 +1,6 @@
+
+/* iconos de la barra con color */
+:root[data-theme][data-theme][data-theme] #tb #tb-view svg{color:#8a7d12!important}
+:root[data-theme][data-theme][data-theme] #tb #tb-pen svg{color:color-mix(in srgb,var(--inkp,#2852B5) 65%,var(--ui-t))!important}
+:root[data-theme][data-theme][data-theme] #tb #tb-eraser svg{color:var(--ui-t)!important}
+:root[data-theme][data-theme][data-theme] #tb #tb-eraser svg path[fill]{fill:#9e9e9e!important}

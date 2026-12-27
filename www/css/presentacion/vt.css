@@ -1,0 +1,20 @@
+
+#vtm{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;background:var(--ui,#161616);color:var(--ui-t,#f2f2f2);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+#vtm.on{display:flex}
+#vtm .vh{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px 16px;border-bottom:1px solid var(--line,#2a2a2a);flex:0 0 auto}
+#vtm .vh b{font-size:16px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vtm .vh small{display:block;font-size:11.5px;font-weight:500;color:var(--mut,#8e8e8e);margin-top:1px}
+#vtm .vh button{height:38px;min-width:38px;padding:0 12px;border-radius:12px;border:1px solid var(--line,#2a2a2a);background:var(--hover,#232323);color:inherit;font-size:13px;font-weight:600}
+#vtm .vh button:active{transform:scale(.95)}
+#vtm .vb{position:relative;flex:1 1 auto;min-height:0}
+#vtm canvas.vm{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#vtm .vt{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:6px 12px;border-radius:999px;background:rgba(20,20,22,.78);color:#e4e4e7;font-size:11.5px;text-align:center;pointer-events:none;backdrop-filter:blur(6px);white-space:nowrap}
+#vtm .vs{flex:0 0 auto;display:none;gap:10px;overflow-x:auto;overflow-y:hidden;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line,#2a2a2a);scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+#vtm .vs::-webkit-scrollbar{display:none}
+#vtm .vs.on{display:flex}
+#vtm .vc{flex:0 0 auto;width:132px;padding:0;border:0;background:none;color:inherit;text-align:left;scroll-snap-align:start}
+#vtm .vc:active{transform:scale(.96)}
+#vtm .vc canvas{display:block;width:132px;height:82px;border-radius:12px;border:1px solid var(--line,#2a2a2a)}
+#vtm .vc span{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:600;line-height:1.2}
+#vtm .vc i{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#0ea5e9;color:#fff;font:700 10.5px system-ui,sans-serif;font-style:normal}
+#vtm .vc em{font-style:normal;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

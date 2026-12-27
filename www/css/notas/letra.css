@@ -1,0 +1,9 @@
+
+/* tamaño de letra de las Notas */
+#nt#nt{font-size:15px}
+#nt#nt h1{font-size:20px!important;line-height:1.3!important;margin:20px 0 8px!important}
+#nt#nt h2{font-size:18px!important;line-height:1.3!important;margin:18px 0 6px!important}
+#nt#nt h3{font-size:16px!important;line-height:1.3!important;margin:16px 0 6px!important}
+#nt#nt .card>:is(h1,h2,h3){font-size:17px!important;margin:2px 0 10px!important}
+#nt#nt .gr big{font-size:20px}
+#nt#nt .ntbar button{font-size:14px;padding:8px 12px}

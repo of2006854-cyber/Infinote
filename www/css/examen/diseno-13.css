@@ -1,0 +1,19 @@
+
+/* v226: examen sin scroll, se ajusta a celular y tablet */
+.es-root .xm-w.xq{--f:1;max-width:760px}
+.es-root .xm-w.xq .xm-sc{overflow:hidden;overscroll-behavior:none;gap:calc(12px*var(--f));padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.es-root .xm-w.xq .xm-sc.over{overflow-y:auto}
+.es-root .xq .xm-sc>*{flex-shrink:0}
+.es-root .xq .xq-mid{flex:1 0 auto;padding:calc(24px*var(--f) + 4px) 0 0}
+.es-root .xq .xq-card{min-height:0;padding:calc(30px*var(--f) + 6px) 14px calc(18px*var(--f))}
+.es-root .xq .xq-card p{font-size:calc(23px*var(--f));line-height:1.25}
+.es-root .xq .xq-card p.long{font-size:calc(19px*var(--f))}
+.es-root .xq .xq-num{top:calc(-14px*var(--f) - 6px);padding:calc(7px*var(--f) + 1px) 22px;font-size:calc(9px + 9px*var(--f))}
+.es-root .xq .xq-opts{gap:calc(8px*var(--f))}
+.es-root .xm-w.xq button.xq-op{min-height:calc(58px*var(--f));padding:calc(10px*var(--f)) 12px;font-size:calc(18px*var(--f));margin-bottom:4px}
+.es-root .xm-w.xq button.xq-op:disabled:not(.pick){opacity:.5}
+.es-root .xm-w.xq button.xq-op.pick{opacity:1;box-shadow:0 0 0 3px #fff}
+.es-root .xq .xq-tools{position:static;justify-content:center;gap:10px}
+.es-root .xm-w.xq button.xq-tool{width:calc(14px + 48px*var(--f));height:calc(14px + 44px*var(--f));min-height:0}
+.es-root .xq .xq-tool i{font-size:calc(21px*var(--f))}
+.es-root .xq .xq-tool.t1 i{font-size:calc(14px*var(--f))}

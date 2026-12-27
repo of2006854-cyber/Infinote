@@ -1,0 +1,6 @@
+
+:root[data-theme][data-theme] #dg{background:var(--ui)!important;color:var(--ui-t)!important;border:1px solid var(--line)!important}
+:root[data-theme][data-theme] #dg #dgt{color:var(--ui-t)!important}
+:root[data-theme][data-theme] #dg #dgb button,:root[data-theme][data-theme] #dg #dgb .pk.cancel{background:var(--hover)!important;color:var(--ui-t)!important;border:1px solid var(--line)!important;opacity:1!important}
+:root[data-theme][data-theme] #dg #dgb .row button:first-child:not(:last-child){background:var(--acc)!important;color:var(--acc-t)!important}
+:root[data-theme][data-theme] #dg #dgb input{background:var(--ui)!important;color:var(--ui-t)!important;border:1px solid var(--mut)!important}

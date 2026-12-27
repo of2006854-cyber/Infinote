@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Lienzo infinito</string>
-    <string name="title_activity_main">Lienzo infinito</string>
-    <string name="package_name">com.lienzo.app</string>
-    <string name="custom_url_scheme">com.lienzo.app</string>
+    <string name="app_name">InfiNote</string>
+    <string name="title_activity_main">InfiNote</string>
+    <string name="package_name">com.infinote.app</string>
+    <string name="custom_url_scheme">com.infinote.app</string>
 </resources>

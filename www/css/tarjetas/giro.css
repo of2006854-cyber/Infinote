@@ -1,0 +1,9 @@
+
+/* v196: giro 3D ligero */
+.es-root .st-fc .st-in{transition:transform .38s cubic-bezier(.4,0,.2,1)!important;will-change:transform}
+.es-root .st-fc .st-f{backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:visibility 0s .16s!important}
+.es-root .st-fc .st-f.nf{background-image:none!important}
+.es-root.cx .st-fc .st-f:not(.cx-burnt){box-shadow:0 6px 0 var(--c1),0 10px 14px rgba(0,0,0,.25)!important}
+.es-root.cx .st-fc .st-f.nf::after,.es-root.cx .st-fc.fl .st-f.nf.bk>.tx,.es-root.cx .st-fc.fl .st-f.nf.bk>img{animation:none!important}
+.es-root.cx .st-fc .st-f.nf::after{display:none}
+.es-root .st-fc{touch-action:pan-y;-webkit-tap-highlight-color:transparent}
