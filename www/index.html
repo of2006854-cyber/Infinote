@@ -4863,8 +4863,10 @@ async function cxMore(has){
  it.push({icon:'up',label:'Importar tarjetas',sub:'ZIP, CSV, TXT, JSON o Anki',v:'imp'});if(has)it.push({icon:'down',label:'Exportar todos los mazos',sub:'Todo en un solo archivo comprimido',v:'expall'});it.push({label:'🎨 Cambiar colores',sub:two?'Ahora: fucsia y naranja':'Ahora: pistacho, jade y grafito',v:'theme'});
  const vozP=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins.LienzoAudio;
  if(vozP)it.push({label:'🗣 Voz de lectura',sub:'Probar y elegir la voz del repaso',v:'voz'});
+ it.push({label:'🔔 Sonidos y vibración',sub:'Encender, probar y ajustar',v:'son'});
  const v=await sheet('Más opciones',it);
- if(v==='voz')cxVoz(vozP);
+ if(v==='son')LZSND.panel();
+ else if(v==='voz')cxVoz(vozP);
  else if(v==='ach')screenAch();
  else if(v==='imp')importFlow(null);
  else if(v==='expall')exportFlow(CARDS.decks.slice());
@@ -9046,8 +9048,6 @@ window.LZSND=(()=>{
   const sel=E('select');['Apagada','Suave','Fuerte'].forEach((x,i)=>sel.add(new Option(x,i)));sel.value=cfg.vib;sel.style.cssText='font:inherit;padding:6px';sel.onchange=()=>{cfg.vib=+sel.value;save();play('r1')};fila('Vibración ',sel);
   box.append(E('small','Mientras el modo de voz 🎧 está activo, los sonidos se silencian.'));
   const c=boton('Cerrar',()=>bg.remove());c.style.cssText+=';display:block;width:100%;margin-top:12px';box.append(c);bg.append(box);bg.onclick=e=>{if(e.target===bg)bg.remove()};document.body.append(bg)}
- function init(){const pn=document.getElementById('lzaj');if(!pn||document.getElementById('lsn'))return;const b=document.createElement('button');b.id='lsn';b.type='button';b.textContent='🔔 Sonidos y vibración';b.onclick=panel;pn.append(b)}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
- return{play}})();
+return{play,panel}})();
 </script>
 </body>
