@@ -33,7 +33,9 @@ const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((a,q)=>(a[q]=x[q],a),{}):x);
 
 /* ---------- sesión ---------- */
-const tokGet=()=>jget(LST,null),tokSet=t=>{try{t?localStorage.setItem(LST,JSON.stringify(t)):localStorage.removeItem(LST)}catch(e){}};
+/* la sesión también queda en memoria, por si el almacenamiento del teléfono no deja guardarla */
+let tokMem=null,tokFail='';
+const tokGet=()=>tokMem||jget(LST,null),tokSet=t=>{tokMem=t;try{t?localStorage.setItem(LST,JSON.stringify(t)):localStorage.removeItem(LST);tokFail=''}catch(e){tokFail=String(e&&e.name||e)}};
 class AuthErr extends Error{}
 async function tokenReq(p){
  const r=await fetch(TOK,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(Object.assign({client_id:cid()},p))});
@@ -486,7 +488,7 @@ async function cycle(){
   setSt('ok')}
  catch(e){
   if(e&&(e.status===403||e.status===429||e.status>=500))hold=Date.now()+30000;
-  if(e instanceof AuthErr){tokSet(null);setSt('auth')}
+  if(e instanceof AuthErr){S.err='sesión: '+String(e.message).replace(/\s+/g,' ').slice(0,160)+(tokFail?' | guardado: '+tokFail:'');tokSet(null);setSt('auth');tell('Drive '+S.err)}
   else if(e&&e.status===403){S.err='Drive: sin permiso o sin espacio';setSt('err');tell('Drive: sin permiso o sin espacio en tu cuenta')}
   else if(isNet(e)||!navigator.onLine)setSt('net');
   else{S.err=String(e&&e.message||e).slice(0,120);setSt('err');console.warn('drive',e)}
