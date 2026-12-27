@@ -626,7 +626,7 @@ async function openBackup(f){if(f.size<3e7||!f.stream)return null;const head=awa
 async function importAll(e){const f=e.target.files[0];e.target.value='';if(!f)return;
  let d;try{d=await openBackup(f)||JSON.parse(await f.text())}catch(_){toast('El archivo no es una copia de seguridad válida');return}
  if(d&&Array.isArray(d.strokes)){try{if(await importAny(new File([JSON.stringify(d)],f.name.replace(/\.[^.]*$/,'')+'.json'),null))toast('Nota importada')}catch(_){toast('No se pudo importar la nota')}return}
- if(!d||d.v!==2||!d.lib||!Array.isArray(d.lib.notes)||(!d.each&&(!d.notes||typeof d.notes!=='object'))){toast('Ese archivo no es una copia de seguridad de Lienzo');return}
+ if(!d||d.v!==2||!d.lib||!Array.isArray(d.lib.notes)||(!d.each&&(!d.notes||typeof d.notes!=='object'))){toast('Ese archivo no es una copia de seguridad de InfiNote');return}
  try{const rid=newId('f'),fm={},fl=Array.isArray(d.lib.folders)?d.lib.folders:[];
   lib.folders.push({id:rid,name:'Restaurado '+new Date().toLocaleDateString('es'),p:null,open:true});
   for(const x of fl)fm[x.id]=newId('f');
@@ -1173,7 +1173,7 @@ function buildHtml(){
   let fu=col(s.c);if(s.fd){const id='fd'+(++fdN);d+='<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+p[0]+'" y1="'+p[1]+'" x2="'+p[2]+'" y2="'+p[3]+'"><stop offset="0" stop-color="'+fu+'" stop-opacity="0"/><stop offset="1" stop-color="'+fu+'"/></linearGradient>';fu='url(#'+id+')'}
   d+='<path d="'+q+'"'+(s.f?' style="fill:'+fu+';stroke:none"':' stroke="'+col(s.c)+'" stroke-width="'+s.w+'"'+(s.hl?' stroke-opacity=".35"':(s.o>0&&s.o<1?' stroke-opacity="'+(Math.round(s.o*1000)/1000)+'"':''))+(s.dash?' stroke-dasharray="'+(s.w*3)+' '+(s.w*2.5)+'"':'')+(s.dash||s.cap==='sq'?' style="stroke-linecap:'+(s.cap==='sq'?'square':'butt')+'"':''))+'/>\n'}
  for(const s of strokes){if(!s.lb)continue;const{c,r:q}=lbImg(s,col(s.c));if(!q.side)d+='<rect x="'+q.x0+'" y="'+q.y0+'" width="'+q.w+'" height="'+q.h+'" fill="'+bg+'"/>';d+='<image x="'+q.x0+'" y="'+q.y0+'" width="'+q.w+'" height="'+q.h+'" href="'+c.toDataURL('image/png')+'"/>\n'}
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lienzo</title><style>html,body{margin:0;height:100%;overflow:hidden;background:'+bg+';touch-action:none}svg{width:100%;height:100%;display:block}path{fill:none;stroke-linecap:round;stroke-linejoin:round}</style></head><body><svg xmlns="http://www.w3.org/2000/svg"><g id="g">'+d+'</g></svg><script>('+viewer.toString()+')('+[w,h,x0,y0].map(r).join(',')+')<\/script></body></html>'}
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>InfiNote</title><style>html,body{margin:0;height:100%;overflow:hidden;background:'+bg+';touch-action:none}svg{width:100%;height:100%;display:block}path{fill:none;stroke-linecap:round;stroke-linejoin:round}</style></head><body><svg xmlns="http://www.w3.org/2000/svg"><g id="g">'+d+'</g></svg><script>('+viewer.toString()+')('+[w,h,x0,y0].map(r).join(',')+')<\/script></body></html>'}
 let dlBlob=null,dlName='';
 /* ===== Modo app Android (Capacitor): guardar/compartir archivos, abrir enlaces, botón atrás ===== */
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
@@ -1915,11 +1915,11 @@ const noteName=()=>{const n=lib&&lib.notes.find(x=>x.id===lib.cur);return n?(n.n
 /* --- 1. Guardar / exportar en APK --- */
 async function nativeSave2(blob,name,silent){
  const FS=capP('Filesystem'),SH=capP('Share');let data;
- if(FS&&FS.appendFile&&blob.size>8e6){const STEP=3145728;for(const dir of['DOCUMENTS','EXTERNAL','DATA']){try{const path='Lienzo/'+name;await FS.writeFile({path,data:await blobB64(blob.slice(0,STEP)),directory:dir,recursive:true});for(let o=STEP;o<blob.size;o+=STEP)await FS.appendFile({path,data:await blobB64(blob.slice(o,o+STEP)),directory:dir});if(!silent)toast('Guardado en '+(dir==='DOCUMENTS'?'Documentos':dir==='EXTERNAL'?'el almacenamiento':'los datos de la app')+' → Lienzo/'+name);return true}catch(e){}}}
+ if(FS&&FS.appendFile&&blob.size>8e6){const STEP=3145728;for(const dir of['DOCUMENTS','EXTERNAL','DATA']){try{const path='InfiNote/'+name;await FS.writeFile({path,data:await blobB64(blob.slice(0,STEP)),directory:dir,recursive:true});for(let o=STEP;o<blob.size;o+=STEP)await FS.appendFile({path,data:await blobB64(blob.slice(o,o+STEP)),directory:dir});if(!silent)toast('Guardado en '+(dir==='DOCUMENTS'?'Documentos':dir==='EXTERNAL'?'el almacenamiento':'los datos de la app')+' → InfiNote/'+name);return true}catch(e){}}}
  try{data=await blobB64(blob)}catch(e){return false}
  if(FS){
   if(SH&&!silent){try{const r=await FS.writeFile({path:name,data,directory:'CACHE'});await SH.share({title:name,url:r.uri,dialogTitle:'Guardar o compartir'});toast('Archivo listo');return true}catch(e){if(e&&/cancel/i.test(String(e.message||e)))return true}}
-  for(const dir of['DOCUMENTS','EXTERNAL','DATA']){try{await FS.writeFile({path:'Lienzo/'+name,data,directory:dir,recursive:true});if(!silent)toast('Guardado en '+(dir==='DOCUMENTS'?'Documentos':dir==='EXTERNAL'?'el almacenamiento':'los datos de la app')+' → Lienzo/'+name);return true}catch(e){}}
+  for(const dir of['DOCUMENTS','EXTERNAL','DATA']){try{await FS.writeFile({path:'InfiNote/'+name,data,directory:dir,recursive:true});if(!silent)toast('Guardado en '+(dir==='DOCUMENTS'?'Documentos':dir==='EXTERNAL'?'el almacenamiento':'los datos de la app')+' → InfiNote/'+name);return true}catch(e){}}
  }
  try{const f=new File([blob],name,{type:blob.type});if(!silent&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return true}
  return false}
@@ -1968,7 +1968,7 @@ async function importAny(f,fid){
  else if(ext==='html'||ext==='htm'){const t=await f.text(),m=/<script type="application\/lienzo\+json" id="lienzo-data">([\s\S]*?)<\/script>/.exec(t);
   if(m)d=JSON.parse(m[1]);else{const hid=newImgId();await idbPut('h:'+hid,t);const k=mkCard('html',nm,(t.length/1024).toFixed(0)+' KB'),ww=300,hh=ww*k.ih/k.iw;
    d={strokes:[{img:1,lk:1,url:'lienzo-html:'+hid,hid,title:nm,sub:(t.length/1024).toFixed(0)+' KB',id:newImgId(),src:k.src,iw:k.iw,ih:k.ih,c:'#000000',w:0,p:[0,0,ww,0,ww,hh,0,hh]}],view:{x:W/2-150,y:H/2-40,z:1}}}}
- else if(ext==='pdf'){const t=new TextDecoder('latin1').decode(await f.arrayBuffer()),i=t.lastIndexOf('%LIENZO:');if(i<0){toast('Ese PDF no fue exportado desde Lienzo: no tiene datos editables');return false}
+ else if(ext==='pdf'){const t=new TextDecoder('latin1').decode(await f.arrayBuffer()),i=t.lastIndexOf('%LIENZO:');if(i<0){toast('Ese PDF no fue exportado desde InfiNote: no tiene datos editables');return false}
   const b64=t.slice(i+8).split('\n')[0].trim(),bin=atob(b64),u8=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u8[k]=bin.charCodeAt(k);d=JSON.parse(new TextDecoder().decode(u8))}
  else if(ext==='xml'){const t=await f.text(),m=/<data[^>]*>\s*(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?\s*<\/data>/.exec(t);let j=null;
   if(/<lienzo[\s>]/.test(t)&&m){try{j=JSON.parse(m[1].trim())}catch(_){}}
@@ -2709,7 +2709,7 @@ async function blExport(list){if(!list.length){toast('La biblioteca está vacía
  for(const it of list){const ext=blExtOf(it.blob.type||'image/png'),base=it.name.replace(/[\\/:*?"<>|\x00-\x1f]/g,'-')||'imagen';let f=base+'.'+ext,i=2;while(used.has(f.toLowerCase()))f=base+' '+(i++)+'.'+ext;used.add(f.toLowerCase());
   files.push({name:f,data:new Uint8Array(await it.blob.arrayBuffer())});man.push({file:f,name:it.name,kind:it.kind,...(it.kind==='obj'?{sw:it.sw,strokes:it.strokes}:{})})}
  files.push({name:'biblioteca.json',data:new TextEncoder().encode(JSON.stringify({format:'lienzo-biblioteca',v:1,items:man}))});
- await saveFile(zipMake(files),'Biblioteca Lienzo '+new Date().toISOString().slice(0,10)+'.zip')}
+ await saveFile(zipMake(files),'Biblioteca InfiNote '+new Date().toISOString().slice(0,10)+'.zip')}
 async function blZip(file){const z=await zipRead(file),out=[];let man=null;
  const j=z.get('biblioteca.json');if(j)try{const d=JSON.parse(await j.text());if(d&&d.format==='lienzo-biblioteca'&&Array.isArray(d.items))man=d.items}catch(e){}
  if(man){for(const m of man){const f=z.get(m.file);if(!f)continue;const it=await blImageItem(f,String(m.file));if(!it)continue;it.name=blClean(m.name);

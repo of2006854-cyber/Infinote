@@ -1,4 +1,4 @@
-/* ===== Lienzo · actualizaciones automáticas (OTA) =====
+/* ===== InfiNote · actualizaciones automáticas (OTA) =====
    Parte web   : descarga el paquete nuevo desde GitHub y lo aplica sin reinstalar
                  (plugin @capgo/capacitor-updater en modo manual: no usa ningún servidor de terceros).
    Parte nativa: avisa de un APK nuevo, lo descarga y abre el instalador de Android (hay que confirmar).
@@ -116,7 +116,7 @@ async function comprobar(manual) {
       setEstado('Hay una actualización nativa (' + (n.versionName || n.versionCode) + ').');
       if (!ST.nativeAvisado || ST.nativeAvisado !== n.versionCode) {
         ST.nativeAvisado = n.versionCode; save();
-        aviso('Hay una actualización nativa de Lienzo', 'Instalar', function () { instalarNativo(); });
+        aviso('Hay una actualización nativa de InfiNote', 'Instalar', function () { instalarNativo(); });
       }
     }
   } catch (e) {
@@ -171,7 +171,7 @@ async function instalarNativo() {
   try {
     var s = await NA.estado();
     if (!s.puedeInstalar) {
-      setEstado('Activa "Permitir desde esta fuente" para Lienzo y vuelve a tocar Instalar.');
+      setEstado('Activa "Permitir desde esta fuente" para InfiNote y vuelve a tocar Instalar.');
       await NA.abrirPermiso(); return;
     }
     try { NA.addListener('progreso', function (e) { setEstado('Descargando actualización nativa… ' + e.pct + '%'); }); } catch (e) {}
