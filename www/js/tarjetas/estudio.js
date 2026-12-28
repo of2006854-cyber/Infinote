@@ -282,12 +282,12 @@ const kids=d=>CARDS.decks.filter(x=>x.parent===d.id).sort(byName);
 const subtree=d=>{const o=[d],seen=new Set([d.id]);for(let i=0;i<o.length;i++)for(const k of kids(o[i]))if(!seen.has(k.id)){seen.add(k.id);o.push(k)}return o};
 const allC=d=>subtree(d).flatMap(x=>x.cards);
 /* ===== Una sola configuración para todo el año (FSRS-6) =====
-   90 % de retención · tarjetas nuevas y repasos sin límite diario · intervalo máximo 36500 días · pasos cortos de 1 a 15 min.
+   90 % de retención · tarjetas nuevas y repasos sin límite diario · intervalo máximo 6 meses · pasos cortos de 1 a 30 min.
    Repasos por fecha de vencimiento y luego al azar, mezclados con las nuevas (en orden). Difícil (8 olvidos): solo se marca ⚠.
-   Orden siempre estricto: Otra vez (1, 3 o 5 min) < Difícil (5 o 10 min) < Bien < Fácil. */
-const CFG={ret:.9,maxIv:36500},LEECH=8;
+   Orden: Otra vez < Difícil < Bien < Fácil (solo pueden igualarse al llegar al tope de 6 meses). */
+const CFG={ret:.9,maxIv:183},LEECH=8;
 /* Tope, en días, del PRIMER intervalo de una tarjeta: [Lo recuerdo, Lo domino]. Para hacerlo más corto o más largo, cambia estos dos números. */
-const FIRST_IV=[2,4];
+const FIRST_IV=[1,3];
 /* un único día local (medianoche a medianoche) para cola, rachas, estadísticas y registros */
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 const todayK=()=>dayKey(Date.now());
@@ -312,7 +312,7 @@ function dayLoad(n,id){const m=new Map();for(const d of CARDS.decks)for(const c 
 function balance(iv,min,load,max=CFG.maxIv){if(iv<3)return Math.max(iv,min);const f=Math.max(1,Math.round(iv*.05)),lo=Math.max(2,min,iv-f),hi=Math.max(lo,Math.min(iv+f,max));let best=lo;
  for(let k=lo+1;k<=hi;k++){const a=load.get(k)||0,b=load.get(best)||0;if(a<b||(a===b&&Math.abs(k-iv)<Math.abs(best-iv)))best=k}return best}
 /* Bien primero y Fácil siempre después de Bien */
-function revDays(c0,r,n){const raw=ivDays(c0,n),load=dayLoad(n,c0.id),gd=balance(raw[2],1,load,raw[4]);return r===2?gd:balance(raw[3],gd+1,load,raw[5])}
+function revDays(c0,r,n){const raw=ivDays(c0,n),load=dayLoad(n,c0.id),gd=balance(raw[2],1,load,raw[4]);return Math.min(CFG.maxIv,r===2?gd:balance(raw[3],gd+1,load,raw[5]))}
 /* Cola del día: aprendizaje → repasos por fecha (al azar dentro del día) mezclados con las nuevas */
 function queue(d){const n=Date.now(),o={nw:[],lrn:[],rev:[]},k0=todayK(),sub=subtree(d),seen=new Set(),sid=new Set(),pool=[],rnd=orderRand();
  for(const x of sub){
@@ -334,17 +334,16 @@ function memUpd(c,g,n){fsMig(c);const first=!c.seen||c.S==null,el=c.lr?Math.max(
 /* Intervalo anterior en días (0 = aún sin graduar). Las tarjetas antiguas sin «iv» lo deducen de sus fechas. */
 const prevIv=c=>c.iv>0?c.iv:(c.seen&&!c.lrn&&c.lr&&c.due>c.lr?Math.max(1,dayN(c.due,c.lr)):0);
 /* Topes de [Lo recuerdo, Lo domino] respecto al intervalo anterior. No tocan S ni D.
-   Normal: Lo domino ×1,8 al principio y baja hasta ×1,5 con intervalos largos o más dificultad; Lo recuerdo 0,2 menos. Tras Me costó: ×1,2 y ×1,35.
-   Tras un fallo: el intervalo ya reducido (y un día más con Lo domino). Con 1–2 días el redondeo a días enteros permite superar el factor. */
+   Repaso: Me costó ×1,2 · Lo recuerdo hasta ×2,5 · Lo domino hasta ×3,5 (FSRS puede dar menos).
+   Tras un fallo: el intervalo ya reducido a la mitad (y un día más con Lo domino). */
+const hardIv=p=>Math.min(CFG.maxIv,Math.max(p+1,Math.floor(p*1.2)));
 function caps(c){const p=prevIv(c),M=CFG.maxIv;if(!p)return[Math.min(FIRST_IV[0],M),Math.min(FIRST_IV[1],M)];
- if(c.ea)return[Math.min(p,M),Math.min(p+1,M)];
- if(c.rl)return[Math.min(p,M),Math.min(p+1,M)];
- const fE=c.hd?1.35:Math.min(1.8,Math.max(1.5,1.8-.15*Math.max(0,Math.log2(p/7))-.04*Math.max(0,(c.D||5)-3))),fG=c.hd?1.2:fE-.2;
- const g=Math.min(M,Math.max(c.hd?p:p+1,Math.floor(p*fG)));return[g,Math.min(M,Math.max(g+1,Math.floor(p*fE)))]}
+ if(c.lrn&&(c.ea||c.rl))return[Math.min(p,M),Math.min(p+1,M)];
+ const g=Math.min(M,Math.max(p+2,Math.floor(p*2.5)));return[g,Math.min(M,Math.max(g+1,Math.floor(p*3.5)))]}
 /* Intervalo (días enteros) al graduar: FSRS-6 con 90 % de retención; Fácil siempre mayor que Bien */
 function ivDays(c0,n){const raw=[0,0];for(let g=3;g<=4;g++){const k={...c0};memUpd(k,g,n);raw[g-1]=Math.max(1,Math.round(Math.min(ivFor(k.S,CFG.ret),CFG.maxIv)))}
  const nw0=!c0.seen||c0.S==null;let gd=Math.min(raw[2],CFG.maxIv),e=Math.min(Math.max(raw[3],gd+1),CFG.maxIv);if(nw0){e=Math.min(raw[3],CFG.maxIv);gd=Math.max(1,Math.min(gd,e-1))}
- const[mg,me]=caps(c0);gd=Math.min(gd,mg);e=Math.min(Math.max(e,nw0?e:gd+1),me);return[0,0,gd,e,mg,me]}
+ const[mg,me]=caps(c0);const pv=prevIv(c0);if(pv&&!c0.lrn)gd=Math.max(gd,Math.min(CFG.maxIv,hardIv(pv)+1));gd=Math.min(gd,mg);e=Math.min(Math.max(e,nw0?e:gd+1),me);return[0,0,gd,e,mg,me]}
 function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);const c0={...c},isNew=!c.seen||c.S==null,inL=isNew||!!c.lrn;
  /* repaso adelantado (aún no le tocaba): acertar es solo práctica y conserva su fecha; «Me costó» no puede alargar el intervalo */
  const early=!inL&&c.due&&sod(c.due)>sod(n);
@@ -353,13 +352,16 @@ function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);const c0=
  memUpd(c,g,n);let grad=false;if(isNew)c.nw=1;
  const p=prevIv(c0);
  if(r===0&&p&&!c0.rl){c.iv=Math.max(1,Math.floor(p/2));c.rl=1;c.nw=0;delete c.hd}/* se reduce una sola vez por olvido */
- else if(r===1&&p){c.iv=p;if(!c0.rl)c.hd=1}
- /* pasos cortos: Fallé 1→3→5 min · Me costó 5→10 min · Lo recuerdo 10 min (15 si antes hubo un fallo o costó) */
- if(r===0){c.ag=(c.ag||0)+1;if(!inL){c.rl=1;c.nw=0}c.lrn=1;c.st=0;c.fa=1;c.hg=0;c.due=n+[1,3,5][Math.min(c.ag,3)-1]*MIN}
- else if(r===1){const d=(c.hg>0||c.ag>=2)?10:5;c.ag=0;c.lrn=1;c.hg=(c.hg||0)+1;c.due=n+d*MIN}
- else if(r===2){const lenta=c.hg>0||c.ag>=2;c.ag=0;c.hg=0;if(inL&&!(c.st>0)){c.lrn=1;c.st=lenta?2:1;c.due=n+(lenta?15:10)*MIN}else if(inL&&c.st===1&&c.fa){c.st=2;c.due=n+15*MIN}else grad=true}
+ else if(r===1&&p)c.iv=p;
+ /* pasos cortos (nuevas): Fallé 1→5→10 min · Me costó 10→20 min · Lo recuerdo 20→30 min.
+    Repaso olvidado: Fallé 10 min · Me costó 20 min · Lo recuerdo la devuelve a días. Me costó en un repaso: pasa directo a días. */
+ if(r===0){c.ag=(c.ag||0)+1;if(!inL){c.rl=1;c.nw=0}c.lrn=1;c.st=0;c.fa=1;c.hg=0;c.due=n+(c.rl?10:[1,5,10][Math.min(c.ag,3)-1])*MIN}
+ else if(r===1&&!inL){c.ag=0;grad=true}
+ else if(r===1){const d=(c.rl||c.hg>0||c.ag>=2)?20:10;c.ag=0;c.lrn=1;c.hg=(c.hg||0)+1;c.due=n+d*MIN}
+ else if(r===2&&c.rl){c.ag=0;grad=true}
+ else if(r===2){const lenta=c.hg>0||c.ag>=2;c.ag=0;c.hg=0;if(inL&&!(c.st>0)){c.lrn=1;c.st=lenta?2:1;c.due=n+(lenta?30:20)*MIN}else if(inL&&c.st===1&&c.fa){c.st=2;c.due=n+30*MIN}else grad=true}
  else{c.ag=0;grad=true}
- if(grad){c.lrn=0;c.rl=0;c.nw=0;c.st=0;c.ag=0;const k=revDays(c0,r,n);c.due=dueOn(n,k);c.iv=k;delete c.hd;delete c.ea;delete c.fa;delete c.hg}
+ if(grad){c.lrn=0;c.rl=0;c.nw=0;c.st=0;c.ag=0;const k=r===1?(c.ea?Math.min(prevIv(c0)||1,CFG.maxIv):hardIv(prevIv(c0)||1)):revDays(c0,r,n);c.due=dueOn(n,k);c.iv=k;delete c.hd;delete c.ea;delete c.fa;delete c.hg}
  const S=c.S;c.box=c.lrn?0:S<3?1:S<8?2:S<21?3:S<60?4:S<150?5:6;if(r>=2)c.ok=(c.ok||0)+1}
 const fmtDur=ms=>{const m=Math.max(1,Math.round(ms/MIN));if(m<60)return m+' min';if(m<1440){const H=Math.floor(m/60),M=m%60;return H+' h'+(M&&H<6?' '+M+' min':'')}const h=Math.round(ms/HR),D=Math.floor(h/24),H=h%24;if(D<31)return D+(D===1?' día':' días')+(D<3&&H?' '+H+' h':'');const mo=Math.round(D/30.4);return D<365?mo+(mo===1?' mes':' meses'):(D/365).toFixed(1).replace('.0','')+' años'};
 function rateLbl(c,r,P){const k={...c};applyRate(k,r,P);const n=Date.now();return fmtDur(k.lrn?k.due-n:dayN(k.due,n)*DAY)}
