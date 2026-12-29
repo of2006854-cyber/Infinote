@@ -13,15 +13,15 @@ function wav(u){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob
  w(0,'RIFF');h.setUint32(4,36+u.length,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,u.length,true);
  return new Blob([h,u],{type:'audio/wav'})}
 async function post(url,body,head){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...head},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
- if(!r.ok){const e=new Error(r.status===429?'Llegaste al límite de Google. Espera un momento.':'Google '+r.status+': '+((j.error&&j.error.message)||''));e.status=r.status;throw e}return j}
+ if(!r.ok){const e=new Error(r.status===429?'Límite de Google: '+((j.error&&j.error.message)||'').slice(0,220):'Google '+r.status+': '+((j.error&&j.error.message)||''));e.status=r.status;throw e}return j}
 async function pedir(texto){const p=cfg.p,k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca 🔑.');
  if(p==='chirp'){const m=new Date().toISOString().slice(0,7);if(cfg.mes!==m){cfg.mes=m;cfg.n=0}
   if(cfg.n+texto.length>LIM)throw new Error('Freno de seguridad: ya generaste 900.000 caracteres este mes en este equipo.');
   const j=await post('https://texttospeech.googleapis.com/v1/text:synthesize',{input:{text:texto},voice:{languageCode:'es-US',name:'es-US-Chirp3-HD-'+cfg.v},audioConfig:{audioEncoding:'MP3'}},{'X-Goog-Api-Key':k});
   cfg.n+=texto.length;guardar();return new Blob([bytes(j.audioContent)],{type:'audio/mpeg'})}
- let fallo;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
+ let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz}}},{'x-goog-api-key':k});
-   return wav(bytes(j.candidates[0].content.parts[0].inlineData.data))}catch(e){fallo=e;if(e.status!==404&&e.status!==400)break}}
+   return wav(bytes(j.candidates[0].content.parts[0].inlineData.data))}catch(e){fallo=e;if(e.status!==404&&e.status!==400&&e.status!==429)break;if(e.status!==429&&lim)fallo=lim;else if(e.status===429)lim=e}}
  throw fallo}
 const enCurso=new Map();
 function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await idb('readonly',s=>s.get(key)).catch(()=>null);if(!b){b=await pedir(t);await idb('readwrite',s=>s.put(b,key)).catch(()=>{})}return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
@@ -38,7 +38,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  '<button data-a="atras">−10 s</button><button data-a="play">▶ Reproducir</button><button data-a="adel">+10 s</button><button data-a="todo">⬇ Guardar</button><button data-a="clave">🔑</button><button data-a="x">✕</button><small style="width:100%;text-align:center"></small>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
- const armar=()=>{lista=trozos(els,cfg.p==='gem'?2500:900)};armar();
+ const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:900)};armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p&&lista[g.i]){i=g.i;info('Continúa donde quedaste')}
  const marca=()=>lista.forEach((x,n)=>x.el.style.background=n===i&&a.src?'rgba(233,170,0,.22)':'');
  const recordar=()=>{if(a.src){cfg.pos[id]={p:cfg.p,i,t:a.currentTime};guardar()}};
@@ -46,7 +46,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);a.src=url;
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'))});if(m!==gen)return;
    a.currentTime=t<0?Math.max(0,a.duration+t):Math.min(t,a.duration);a.playbackRate=+cfg.r;marca();lista[n].el.scrollIntoView({block:'center',behavior:'smooth'});info((n+1)+' de '+lista.length);
-   if(auto)await a.play();if(lista[n+1])audioDe(lista[n+1].t).catch(()=>{})}catch(e){if(m===gen)info(e.message)}}
+   if(auto)await a.play();if(cfg.p!=='gem'&&lista[n+1])audioDe(lista[n+1].t).catch(()=>{})}catch(e){if(m===gen)info(e.message)}}
  a.onplay=()=>bp.textContent='⏸ Pausa';a.onpause=()=>{bp.textContent='▶ Reanudar';recordar()};
  a.ontimeupdate=()=>{if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;a.pause()}};
  a.onended=()=>{if(lista[i+1])poner(i+1,0,true);else{delete cfg.pos[id];guardar();info('Fin de la nota')}};
