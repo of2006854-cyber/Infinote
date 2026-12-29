@@ -22,7 +22,7 @@ async function con(texto,p){const k=cfg.keys[p];if(!k)throw new Error('Falta la 
   if(cfg.n+texto.length>LIM)throw new Error('Freno de seguridad: ya generaste 900.000 caracteres este mes en este equipo.');
   const j=await post('https://texttospeech.googleapis.com/v1/text:synthesize',{input:{text:texto},voice:{languageCode:'es-US',name:'es-US-Chirp3-HD-'+cfg.v},audioConfig:{audioEncoding:'MP3'}},{'X-Goog-Api-Key':k});
   cfg.n+=texto.length;guardar();return new Blob([bytes(j.audioContent)],{type:'audio/mpeg'})}
- let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
+ let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   if(lleno[mod]>Date.now())continue;
   for(const idioma of [true,false])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto,...(idioma&&voz.voice&&{speechMetadata:{style:'voz natural y cálida, como un profesor que explica, con pausas y entonación, en español latino'}})}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz,...(idioma&&{languageCode:'es-US'})}}},{'x-goog-api-key':k});
    const d=j.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;if(!d){const v=new Error('Google respondió sin audio');v.status=404;throw v}
@@ -34,13 +34,18 @@ function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.s
 const cola=new Map(),espera=ms=>new Promise(r=>setTimeout(r,ms));let corriendo=false,total=0,aviso='',ver=()=>{};
 const decir=m=>{aviso=m;ver(m)};
 function encolar(l){if(!cola.size)total=0;for(const x of l)if(!cola.has(x.t)){cola.set(x.t,0);total++}correr()}
-async function correr(){if(corriendo)return;corriendo=true;let saltados=0;
- while(cola.size){const [txt,n]=cola.entries().next().value,hechos=total-cola.size;decir('Cargando '+(hechos+1)+' de '+total);const t0=Date.now();
-  try{await audioDe(txt);cola.delete(txt);if(cfg.p==='gem'&&Date.now()-t0>1500&&cola.size)await espera(7000)}
-  catch(e){if(/Falta la clave|API key|401|403/i.test(e.message)){decir('Carga detenida: '+e.message);cola.clear();break}
-   cola.delete(txt);const k=e.status===429?n:n+1;
-   if(k<6){cola.set(txt,k);if(e.status===429){decir('Sin cupo por ahora ('+hechos+' de '+total+'). Sigo sola en unos minutos.');await espera(cfg.p==='gem'?120000:65000)}else await espera(5000)}else saltados++}}
- if(total&&!/detenida/.test(aviso))decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca ⬇ Guardar para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false}
+async function correr(){if(corriendo)return;corriendo=true;let saltados=0,parar=false,pausa=0;const activos=new Set();
+ const avance=()=>decir('Cargando: '+(total-cola.size)+' de '+total+' listas');
+ async function obrero(){while(cola.size&&!parar){if(pausa>Date.now()){await espera(3000);continue}
+   const x=[...cola.keys()].find(k=>!activos.has(k));if(x===undefined){await espera(1000);continue}
+   const n=cola.get(x);activos.add(x);avance();
+   try{await audioDe(x);cola.delete(x);if(cola.size)avance()}
+   catch(e){if(/Falta la clave|API key|401|403/i.test(e.message)){parar=true;cola.clear();decir('Carga detenida: '+e.message)}
+    else if(cola.has(x)){if(e.status===429){pausa=Date.now()+65000;decir('Sin cupo por ahora ('+(total-cola.size)+' de '+total+'). Sigo sola.')}
+     else if(n>=5){cola.delete(x);saltados++}else{cola.set(x,n+1);await espera(3000)}}}
+   activos.delete(x)}}
+ await Promise.all([obrero(),obrero(),obrero()]);
+ if(total&&!parar)decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca ⬇ Guardar para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false;if(cola.size)correr()}
 function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorAll('p,li,h1,h2,h3,h4,h5,tr,pre,blockquote');(h.length?[...h].filter(x=>!x.querySelector('p,li,tr')):[e]).forEach(x=>hojas.push(x))});
  const out=[];let c=null;for(const el of hojas){let t=el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]|\[\d+(?:[,–-]\s*\d+)*\]|https?:\/\/\S+|www\.\S+/g,'').replace(/\s+/g,' ').trim();if(!t||/^(fuente( original)?s?\s*:|disponible en|recuperado de|referencias?\.?$|bibliograf[ií]a\.?$)/i.test(t))continue;if(!/[.!?:;,]$/.test(t))t+='.';
   const partes=t.length>max?t.match(new RegExp('[\\s\\S]{1,'+max+'}(\\s|$)|\\S{'+max+'}','g')):[t];
