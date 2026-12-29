@@ -25,15 +25,26 @@ async function con(texto,p){const k=cfg.keys[p];if(!k)throw new Error('Falta la 
  let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   if(lleno[mod]>Date.now())continue;
   for(const idioma of [true,false])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto,...(idioma&&voz.voice&&{speechMetadata:{style:'voz natural y cálida, como un profesor que explica, con pausas y entonación, en español latino'}})}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz,...(idioma&&{languageCode:'es-US'})}}},{'x-goog-api-key':k});
-   return wav(bytes(j.candidates[0].content.parts[0].inlineData.data))}catch(e){if(e.status===400&&idioma)continue;fallo=e;if(e.status!==404&&e.status!==400&&e.status!==429)throw e;if(e.status!==429&&lim)fallo=lim;else if(e.status===429){lim=e;lleno[mod]=Date.now()+(/per ?day/i.test(e.message)?36e5:6e4)}break}}
+   const d=j.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;if(!d){const v=new Error('Google respondió sin audio');v.status=404;throw v}
+   return wav(bytes(d))}catch(e){if(e.status===400&&idioma)continue;fallo=e;if(e.status!==404&&e.status!==400&&e.status!==429)throw e;if(e.status!==429&&lim)fallo=lim;else if(e.status===429){lim=e;lleno[mod]=Date.now()+(/per ?day/i.test(e.message)?36e5:6e4)}break}}
  if(!fallo){fallo=new Error('Todos los modelos de Gemini están sin cupo por ahora.');fallo.status=429}
  throw fallo}
 const enCurso=new Map();
 function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await idb('readonly',s=>s.get(key)).catch(()=>null);if(!b){b=await pedir(t);await idb('readwrite',s=>s.put(b,key)).catch(()=>{})}return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
+const cola=new Map(),espera=ms=>new Promise(r=>setTimeout(r,ms));let corriendo=false,total=0,aviso='',ver=()=>{};
+const decir=m=>{aviso=m;ver(m)};
+function encolar(l){if(!cola.size)total=0;for(const x of l)if(!cola.has(x.t)){cola.set(x.t,0);total++}correr()}
+async function correr(){if(corriendo)return;corriendo=true;let saltados=0;
+ while(cola.size){const [txt,n]=cola.entries().next().value,hechos=total-cola.size;decir('Cargando '+(hechos+1)+' de '+total);const t0=Date.now();
+  try{await audioDe(txt);cola.delete(txt);if(cfg.p==='gem'&&Date.now()-t0>1500&&cola.size)await espera(7000)}
+  catch(e){if(/Falta la clave|API key|401|403/i.test(e.message)){decir('Carga detenida: '+e.message);cola.clear();break}
+   cola.delete(txt);const k=e.status===429?n:n+1;
+   if(k<6){cola.set(txt,k);if(e.status===429){decir('Sin cupo por ahora ('+hechos+' de '+total+'). Sigo sola en unos minutos.');await espera(cfg.p==='gem'?120000:65000)}else await espera(5000)}else saltados++}}
+ if(total&&!/detenida/.test(aviso))decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca ⬇ Guardar para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false}
 function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorAll('p,li,h1,h2,h3,h4,h5,tr,pre,blockquote');(h.length?[...h].filter(x=>!x.querySelector('p,li,tr')):[e]).forEach(x=>hojas.push(x))});
- const out=[];let c=null;for(const el of hojas){let t=el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g,'').replace(/\s+/g,' ').trim();if(!t)continue;if(!/[.!?:;,]$/.test(t))t+='.';
+ const out=[];let c=null;for(const el of hojas){let t=el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]|\[\d+(?:[,–-]\s*\d+)*\]|https?:\/\/\S+|www\.\S+/g,'').replace(/\s+/g,' ').trim();if(!t||/^(fuente( original)?s?\s*:|disponible en|recuperado de|referencias?\.?$|bibliograf[ií]a\.?$)/i.test(t))continue;if(!/[.!?:;,]$/.test(t))t+='.';
   const partes=t.length>max?t.match(new RegExp('[\\s\\S]{1,'+max+'}(\\s|$)|\\S{'+max+'}','g')):[t];
-  for(const s of partes){if(!c||c.t.length+s.length>max)out.push(c={els:[el],t:s.trim()});else{c.t+='\n'+s.trim();c.els.push(el)}}}
+  for(const s of partes){if(!c||c.t.length+s.length>max||(/^H[1-5]$/.test(el.tagName)&&c.t.length>max*.6))out.push(c={els:[el],t:s.trim()});else{c.t+='\n'+s.trim();c.els.push(el)}}}
  return out}
 let cerrarAct=null;
 async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
@@ -44,7 +55,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  '<button data-a="atras">−10 s</button><button data-a="play">▶ Reproducir</button><button data-a="adel">+10 s</button><button data-a="todo">⬇ Guardar</button><button data-a="clave">🔑</button><button data-a="x">✕</button><small style="width:100%;text-align:center"></small><small id="car" style="width:100%;text-align:center;opacity:.7"></small>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
- const armar=()=>{lista=trozos(els,cfg.p==='gem'?2500:2000)};armar();
+ const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:2000)};armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;info('Continúa donde quedaste')}
  const marca=()=>{lista.forEach(x=>x.els.forEach(e=>e.style.background=''));if(a.src&&lista[i])lista[i].els.forEach(e=>e.style.background='rgba(233,170,0,.22)')};
  const recordar=()=>{if(a.src){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
@@ -53,19 +64,14 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'))});if(m!==gen)return;
    a.currentTime=t<0?Math.max(0,a.duration+t):Math.min(t,a.duration);a.playbackRate=+cfg.r;marca();lista[n].els[0].scrollIntoView({block:'center',behavior:'smooth'});info((n+1)+' de '+lista.length);
    if(auto)await a.play();todo()}catch(e){if(m===gen)info(e.message)}}
- let cargando=null;const espera=ms=>new Promise(r=>setTimeout(r,ms));
- async function todo(){if(cargando===lista)return;const l=cargando=lista,car=$('#car'),sigue=()=>vivo&&l===lista;let fallos=0;
-  for(let n=0;n<l.length&&sigue();){car.textContent='Cargando '+(n+1)+' de '+l.length;const t0=Date.now();
-   try{await audioDe(l[n].t);n++;fallos=0;if(cfg.p==='gem'&&Date.now()-t0>1500&&n<l.length)await espera(7000)}
-   catch(x){if(x.status!==429||++fallos>3){car.textContent='Carga detenida en '+n+' de '+l.length+'. '+x.message;cargando=null;return}car.textContent='Límite por minuto, sigo en 1 min ('+n+' de '+l.length+')';await espera(65000)}}
-  if(sigue())car.textContent='✓ Nota completa: se escucha sin internet';cargando=null}
+ const todo=()=>encolar(lista);ver=m=>{if(vivo)$('#car').textContent=m};if(corriendo)ver(aviso);
  a.onplay=()=>bp.textContent='⏸ Pausa';a.onpause=()=>{bp.textContent='▶ Reanudar';recordar()};
  a.ontimeupdate=()=>{if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;a.pause()}};
  a.onended=()=>{if(lista[i+1])poner(i+1,0,true);else{delete cfg.pos[id];guardar();info('Fin de la nota')}};
  const cerrar=()=>{if(!vivo)return;a.pause();recordar();vivo=false;gen++;lista.forEach(x=>x.els.forEach(e=>e.style.background=''));bar.remove();obs.disconnect();if(url)URL.revokeObjectURL(url);cerrarAct=null};
  const obs=new MutationObserver(()=>{if(!bar.isConnected||root.hidden)cerrar()});obs.observe(root,{childList:true,attributes:true});cerrarAct=cerrar;
  bar.onchange=e=>{const k=e.target.dataset.k,v=e.target.value;if(k==='s'){fin=v>0?Date.now()+v*6e4:0;return}
-  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cfg[k]=v;a.removeAttribute('src');bp.textContent='▶ Reproducir';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
+  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cola.clear();cfg[k]=v;a.removeAttribute('src');bp.textContent='▶ Reproducir';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
  bar.onclick=async e=>{const c=e.target.dataset.a;if(!c)return;
   if(c==='x')return cerrar();
   if(c==='clave'){const k=prompt('Pega tu clave de '+(cfg.p==='gem'?'Gemini (AI Studio)':'Google Cloud Text-to-Speech')+':',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
