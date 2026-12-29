@@ -39,7 +39,7 @@ window.LZNOTAS=(()=>{
     o.push(it.some(x=>x[1])?'<div class="tl">'+it.map(x=>'<b>'+lin(x[0])+'</b>'+lin(x[1])).join('')+'</div>':'<ul>'+it.map(x=>'<li>'+lin(x[0])+'</li>').join('')+'</ul>');continue}
    o.push('<p>'+lin(s)+'</p>');i++}
   soltar();return o.join('')}
- let sonando=false;const callar=()=>{if(!sonando)return;sonando=false;const p=window.LZAU.P();if(p)p.stop()};
+ const callar=()=>{if(window.LZLEC)window.LZLEC.cerrar()};
  const $n=h=>{callar();el.innerHTML=h;el.scrollTop=0;return s=>el.querySelector(s)};
  async function lista(){
   const q=$n('<div class="ntbar"><button id="x">← Volver</button><button id="nu">+ Nueva nota</button></div><h2>Notas</h2><div id="l"></div>');
@@ -55,9 +55,9 @@ window.LZNOTAS=(()=>{
  function ver(n){
   const q=$n('<div class="ntbar"><button id="x">← Notas</button><button id="e">Editar</button><button id="d">Borrar</button></div><h2></h2><div id="ntc"></div>');
   q('h2').textContent=n.t;q('#ntc').innerHTML=md(n.c);
-  if(window.LZAU.P()){const b=document.createElement('button');b.textContent='🔊 Escuchar';q('.ntbar').append(b);
-   b.onclick=async()=>{if(sonando){callar();b.textContent='🔊 Escuchar';return}sonando=true;b.textContent='⏹ Detener';
-    try{const p=window.LZAU.P();let voz='';try{voz=localStorage.getItem('lienzo-voz')||''}catch(e){}await p.start();if(sonando)await p.speak({text:n.t+'. '+window.LZAU.leer(q('#ntc')),voz})}catch(e){callar();b.textContent='No se pudo leer'}}}q('#x').onclick=lista;q('#e').onclick=()=>editar(n);
+  {const b=document.createElement('button');b.textContent='🔊 Escuchar';q('.ntbar').append(b);
+   b.onclick=()=>window.LZLEC.abrir(el,n.id,[q('h2'),q('#ntc')])}
+  q('#x').onclick=lista;q('#e').onclick=()=>editar(n);
   let seguro=false;q('#d').onclick=async()=>{if(!seguro){seguro=true;q('#d').textContent='¿Borrar? Toca otra vez';return}await op('readwrite',s=>s.delete(n.id));lista()}}
  return{todas:()=>op('readonly',s=>s.getAll()),guardar:n=>op('readwrite',s=>s.put(n)),quitar:id=>op('readwrite',s=>s.delete(id)),refrescar(){if(el&&!el.hidden&&el.querySelector('#l'))lista()},abrir(){if(!el){el=document.createElement('div');el.id='nt';document.body.append(el)}el.hidden=false;lista()},md}
 })();

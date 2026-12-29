@@ -50,7 +50,7 @@ window.LZAU=(()=>{
  const fin=()=>{clearInterval(reloj);clearTimeout(auto);reloj=0;st=null;dicho=null;if(btn){btn.remove();btn=null}if(bv){bv.remove();bv=null}if(bt){bt.remove();bt=null}const p=P();if(!p)return;if(aviso&&on){p.speak({text:aviso+'. Repaso terminado.',voz});aviso='';setTimeout(()=>{if(!btn)p.stop()},3500)}else p.stop()};
  const pintar=()=>{btn.textContent=!on?'🎧 no':libre?'🎧 libre':'🎧 sí'};
  const activar=()=>{const p=P();if(!oyendo){oyendo=true;p.addListener('boton',tocar)}p.start().then(()=>{dicho=null;hablar()}).catch(()=>{on=false;if(btn)pintar()})};
- return{P,leer:e=>decir(texto(e)),ver(o){if(!P())return;st=o;try{voz=localStorage.getItem('lienzo-voz')||''}catch(e){}
+ return{P,decir,leer:e=>decir(texto(e)),ver(o){if(!P())return;st=o;try{voz=localStorage.getItem('lienzo-voz')||''}catch(e){}
   if(!btn){btn=document.createElement('button');btn.type='button';
    btn.style.cssText='position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:2147483000;padding:8px 12px;border-radius:20px;border:1px solid #8886;background:#222;color:#fff;font-size:13px';
    btn.onclick=()=>{if(!on){on=true;libre=false}else if(!libre)libre=true;else{on=false;libre=false}

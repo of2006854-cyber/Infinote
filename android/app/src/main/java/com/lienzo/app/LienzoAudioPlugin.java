@@ -11,6 +11,7 @@ import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.KeyEvent;
 import android.view.WindowManager;
 
@@ -34,6 +35,7 @@ public class LienzoAudioPlugin extends Plugin {
     private TextToSpeech tts;
     private boolean ttsListo = false;
     private String pendiente;
+    private Runnable lecturaPendiente;
     private String voz = "";
     private MediaSession sesion;
     private AudioTrack silencio;
@@ -109,6 +111,61 @@ public class LienzoAudioPlugin extends Plugin {
         });
     }
 
+    /* Lector de notas: dice una frase y avisa qué palabra va y cuándo termina */
+    @PluginMethod
+    public void leer(PluginCall call) {
+        final String texto = call.getString("text", "");
+        final String elegida = call.getString("voz", "");
+        final String id = call.getString("id", "0");
+        final float ritmo = call.getFloat("ritmo", 1.0f);
+        final float tono = call.getFloat("tono", 1.0f);
+        h.post(() -> {
+            Runnable decir = () -> {
+                if (tts == null) return;
+                try {
+                    String buscada = elegida;
+                    if (buscada.isEmpty()) {
+                        android.speech.tts.Voice v = tts.getDefaultVoice();
+                        if (v != null && "es".equals(v.getLocale().getLanguage())) tts.setVoice(v);
+                        else tts.setLanguage(new Locale("es", "US"));
+                    } else {
+                        for (android.speech.tts.Voice v : tts.getVoices()) {
+                            if (v.getName().equals(buscada)) { tts.setVoice(v); break; }
+                        }
+                    }
+                } catch (Exception e) {
+                    /* se queda con la voz actual */
+                }
+                tts.setPitch(tono);
+                tts.setSpeechRate(ritmo);
+                tts.speak(texto, TextToSpeech.QUEUE_FLUSH, null, "lec:" + id);
+            };
+            if (ttsListo) decir.run();
+            else lecturaPendiente = decir;
+            call.resolve();
+        });
+    }
+
+    /* Calla la voz sin cerrar el motor (pausa) */
+    @PluginMethod
+    public void callar(PluginCall call) {
+        h.post(() -> {
+            lecturaPendiente = null;
+            pendiente = null;
+            if (tts != null) tts.stop();
+            call.resolve();
+        });
+    }
+
+    private void lectura(String utterance, String tipo, int ini) {
+        if (utterance == null || !utterance.startsWith("lec:")) return;
+        JSObject o = new JSObject();
+        o.put("id", utterance.substring(4));
+        o.put("tipo", tipo);
+        o.put("ini", ini);
+        notifyListeners("lectura", o);
+    }
+
     /* Voces en español instaladas; las que usan internet se marcan con "red" */
     @PluginMethod
     public void voices(PluginCall call) {
@@ -174,7 +231,15 @@ public class LienzoAudioPlugin extends Plugin {
         tts = new TextToSpeech(getContext(), estado -> {
             if (estado != TextToSpeech.SUCCESS || tts == null) return;
             tts.setLanguage(new Locale("es", "US"));
+            tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { lectura(id, "fin", 0); }
+                @Override public void onError(String id) { lectura(id, "fin", 0); }
+                @Override public void onRangeStart(String id, int ini, int fin, int frame) { lectura(id, "palabra", ini); }
+            });
             ttsListo = true;
+            if (lecturaPendiente != null) lecturaPendiente.run();
+            lecturaPendiente = null;
             if (pendiente != null) hablar(pendiente);
             pendiente = null;
         });
@@ -250,6 +315,7 @@ public class LienzoAudioPlugin extends Plugin {
         if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
         ttsListo = false;
         pendiente = null;
+        lecturaPendiente = null;
         if (getActivity() != null) {
             getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
