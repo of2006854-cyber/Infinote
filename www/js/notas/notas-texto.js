@@ -56,7 +56,8 @@ window.LZNOTAS=(()=>{
   const q=$n('<div class="ntbar"><button id="x">← Notas</button><button id="e">Editar</button><button id="d">Borrar</button></div><h2></h2><div id="ntc"></div>');
   q('h2').textContent=n.t;q('#ntc').innerHTML=md(n.c);
   {const b=document.createElement('button');b.textContent='🔊 Escuchar';q('.ntbar').append(b);
-   b.onclick=()=>window.LZLEC.abrir(el,n.id,[q('h2'),q('#ntc')])}
+   b.onclick=()=>window.LZLEC.abrir(el,n.id,[q('h2'),q('#ntc')]);
+   const p=document.createElement('button');p.textContent='✨ Voz pro';q('.ntbar').append(p);p.onclick=()=>{window.LZLEC.cerrar();window.LZVOZ.abrir(el,n.id,[q('h2'),q('#ntc')])}}
   q('#x').onclick=lista;q('#e').onclick=()=>editar(n);
   let seguro=false;q('#d').onclick=async()=>{if(!seguro){seguro=true;q('#d').textContent='¿Borrar? Toca otra vez';return}await op('readwrite',s=>s.delete(n.id));lista()}}
  return{todas:()=>op('readonly',s=>s.getAll()),guardar:n=>op('readwrite',s=>s.put(n)),quitar:id=>op('readwrite',s=>s.delete(id)),refrescar(){if(el&&!el.hidden&&el.querySelector('#l'))lista()},abrir(){if(!el){el=document.createElement('div');el.id='nt';document.body.append(el)}el.hidden=false;lista()},md}
