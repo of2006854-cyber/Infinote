@@ -19,7 +19,7 @@ async function pedir(texto){const p=cfg.p,k=cfg.keys[p];if(!k)throw new Error('F
   if(cfg.n+texto.length>LIM)throw new Error('Freno de seguridad: ya generaste 900.000 caracteres este mes en este equipo.');
   const j=await post('https://texttospeech.googleapis.com/v1/text:synthesize',{input:{text:texto},voice:{languageCode:'es-US',name:'es-US-Chirp3-HD-'+cfg.v},audioConfig:{audioEncoding:'MP3'}},{'X-Goog-Api-Key':k});
   cfg.n+=texto.length;guardar();return new Blob([bytes(j.audioContent)],{type:'audio/mpeg'})}
- let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
+ let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz}}},{'x-goog-api-key':k});
    return wav(bytes(j.candidates[0].content.parts[0].inlineData.data))}catch(e){fallo=e;if(e.status!==404&&e.status!==400&&e.status!==429)break;if(e.status!==429&&lim)fallo=lim;else if(e.status===429)lim=e}}
  throw fallo}
