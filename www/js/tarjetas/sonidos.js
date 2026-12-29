@@ -1,7 +1,7 @@
 
 /* Sonidos y vibración del repaso de tarjetas: generados con WebAudio (sin archivos) y configurables en Ajustes */
 window.LZSND=(()=>{
- const KEY='lienzo-sonido',EV=[['flip','Voltear'],['r0','Fallé'],['r1','Me costó'],['r2','Lo recuerdo'],['r3','Lo domino'],['fin','Terminar la sesión']];
+ const KEY='lienzo-sonido',EV=[['flip','Voltear'],['r0','Otra vez'],['r1','Difícil'],['r2','Bien'],['r3','Fácil'],['fin','Terminar la sesión']];
  const cfg={on:true,vol:60,vib:1,off:{}};try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}};
  const NOTAS={r0:[[196,0,.22]],r1:[[330,0,.09]],r2:[[523,0,.1],[659,.09,.16]],r3:[[659,0,.09],[784,.08,.09],[1047,.16,.22]],fin:[[523,0,.16],[659,.15,.16],[784,.3,.16],[1047,.45,.5]]};

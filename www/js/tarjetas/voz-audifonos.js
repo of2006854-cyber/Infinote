@@ -46,7 +46,7 @@ window.LZAU=(()=>{
   if(libre&&!st.fl)auto=setTimeout(()=>{if(on&&libre&&st&&st.inn===k&&!st.fl&&st.fc.isConnected)st.flip()},Math.max(5,(window.LZBOMBA||30)-3)*1000)};
  const tocar=e=>{if(!on||!st||!st.fc.isConnected||st.busy()||Date.now()-last<450)return;const b=e.b;
   if(!st.fl){if(b==='play'||b==='next'){last=Date.now();st.flip()}return}
-  const r={play:0,prev:1,volup:2,next:3}[b];if(r!==undefined){last=Date.now();if(libre)aviso=['Fallé','Me costó','Lo recuerdo','Lo domino'][r];st.go(r)}};
+  const r={play:0,prev:1,volup:2,next:3}[b];if(r!==undefined){last=Date.now();if(libre)aviso=['Otra vez','Difícil','Bien','Fácil'][r];st.go(r)}};
  const fin=()=>{clearInterval(reloj);clearTimeout(auto);reloj=0;st=null;dicho=null;if(btn){btn.remove();btn=null}if(bv){bv.remove();bv=null}if(bt){bt.remove();bt=null}const p=P();if(!p)return;if(aviso&&on){p.speak({text:aviso+'. Repaso terminado.',voz});aviso='';setTimeout(()=>{if(!btn)p.stop()},3500)}else p.stop()};
  const pintar=()=>{btn.textContent=!on?'🎧 no':libre?'🎧 libre':'🎧 sí'};
  const activar=()=>{const p=P();if(!oyendo){oyendo=true;p.addListener('boton',tocar)}p.start().then(()=>{dicho=null;hablar()}).catch(()=>{on=false;if(btn)pintar()})};

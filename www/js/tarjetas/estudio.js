@@ -286,7 +286,7 @@ const allC=d=>subtree(d).flatMap(x=>x.cards);
    Repasos por fecha de vencimiento y luego al azar, mezclados con las nuevas (en orden). Difícil (8 olvidos): solo se marca ⚠.
    Orden: Otra vez < Difícil < Bien < Fácil (solo pueden igualarse al llegar al tope de 6 meses). */
 const CFG={ret:.9,maxIv:183},LEECH=8;
-/* Tope, en días, del PRIMER intervalo de una tarjeta: [Lo recuerdo, Lo domino]. Para hacerlo más corto o más largo, cambia estos dos números. */
+/* Tope, en días, del PRIMER intervalo de una tarjeta: [Bien, Fácil]. Para hacerlo más corto o más largo, cambia estos dos números. */
 const FIRST_IV=[1,3];
 /* un único día local (medianoche a medianoche) para cola, rachas, estadísticas y registros */
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
@@ -333,9 +333,9 @@ function memUpd(c,g,n){fsMig(c);const first=!c.seen||c.S==null,el=c.lr?Math.max(
  c.lr=n;c.S=Math.min(c.S,36500)}
 /* Intervalo anterior en días (0 = aún sin graduar). Las tarjetas antiguas sin «iv» lo deducen de sus fechas. */
 const prevIv=c=>c.iv>0?c.iv:(c.seen&&!c.lrn&&c.lr&&c.due>c.lr?Math.max(1,dayN(c.due,c.lr)):0);
-/* Topes de [Lo recuerdo, Lo domino] respecto al intervalo anterior. No tocan S ni D.
-   Repaso: Me costó ×1,2 · Lo recuerdo hasta ×2,5 · Lo domino hasta ×3,5 (FSRS puede dar menos).
-   Tras un fallo: el intervalo ya reducido a la mitad (y un día más con Lo domino). */
+/* Topes de [Bien, Fácil] respecto al intervalo anterior. No tocan S ni D.
+   Repaso: Difícil ×1,2 · Bien hasta ×2,5 · Fácil hasta ×3,5 (FSRS puede dar menos).
+   Tras un fallo: el intervalo ya reducido a la mitad (y un día más con Fácil). */
 const hardIv=p=>Math.min(CFG.maxIv,Math.max(p+1,Math.floor(p*1.2)));
 function caps(c){const p=prevIv(c),M=CFG.maxIv;if(!p)return[Math.min(FIRST_IV[0],M),Math.min(FIRST_IV[1],M)];
  if(c.lrn&&(c.ea||c.rl))return[Math.min(p,M),Math.min(p+1,M)];
@@ -345,7 +345,7 @@ function ivDays(c0,n){const raw=[0,0];for(let g=3;g<=4;g++){const k={...c0};memU
  const nw0=!c0.seen||c0.S==null;let gd=Math.min(raw[2],CFG.maxIv),e=Math.min(Math.max(raw[3],gd+1),CFG.maxIv);if(nw0){e=Math.min(raw[3],CFG.maxIv);gd=Math.max(1,Math.min(gd,e-1))}
  const[mg,me]=caps(c0);const pv=prevIv(c0);if(pv&&!c0.lrn)gd=Math.max(gd,Math.min(CFG.maxIv,hardIv(pv)+1));gd=Math.min(gd,mg);e=Math.min(Math.max(e,nw0?e:gd+1),me);return[0,0,gd,e,mg,me]}
 function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);const c0={...c},isNew=!c.seen||c.S==null,inL=isNew||!!c.lrn;
- /* repaso adelantado (aún no le tocaba): acertar es solo práctica y conserva su fecha; «Me costó» no puede alargar el intervalo */
+ /* repaso adelantado (aún no le tocaba): acertar es solo práctica y conserva su fecha; «Difícil» no puede alargar el intervalo */
  const early=!inL&&c.due&&sod(c.due)>sod(n);
  if(early&&r>=2){c.seen++;c.ok=(c.ok||0)+1;return}
  if(early&&r===1)c.ea=1;else if(r===0)delete c.ea;
@@ -353,8 +353,8 @@ function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);const c0=
  const p=prevIv(c0);
  if(r===0&&p&&!c0.rl){c.iv=Math.max(1,Math.floor(p/2));c.rl=1;c.nw=0;delete c.hd}/* se reduce una sola vez por olvido */
  else if(r===1&&p)c.iv=p;
- /* pasos cortos (nuevas): Fallé 1→5→10 min · Me costó 10→20 min · Lo recuerdo 20→30 min.
-    Repaso olvidado: Fallé 10 min · Me costó 20 min · Lo recuerdo la devuelve a días. Me costó en un repaso: pasa directo a días. */
+ /* pasos cortos (nuevas): Otra vez 1→5→10 min · Difícil 10→20 min · Bien 20→30 min.
+    Repaso olvidado: Otra vez 10 min · Difícil 20 min · Bien la devuelve a días. Difícil en un repaso: pasa directo a días. */
  if(r===0){c.ag=(c.ag||0)+1;if(!inL){c.rl=1;c.nw=0}c.lrn=1;c.st=0;c.fa=1;c.hg=0;c.due=n+(c.rl?10:[1,5,10][Math.min(c.ag,3)-1])*MIN}
  else if(r===1&&!inL){c.ag=0;grad=true}
  else if(r===1){const d=(c.rl||c.hg>0||c.ag>=2)?20:10;c.ag=0;c.lrn=1;c.hg=(c.hg||0)+1;c.due=n+d*MIN}
@@ -1291,7 +1291,7 @@ function runStudy(d,cards){
   function chk(){if(!spec||fl||busy)return;const r=spec.check();if(!r){T(spec.need||'Responde primero');return}
    const bk=inn.lastChild,ban=E('div','ty-ban '+(r.ok?'ok':r.near?'near':'no'),r.ok?'✓ '+(r.msg||'¡Correcto!'):r.near?'≈ '+(r.msg||'Casi'):'✗ '+(r.msg||'Incorrecto'));bk.append(ban,spec.back(r));
    allow=r.ok?[0,1,1,1]:r.near?[1,1,0,0]:[1,0,0,0];flip()}
-  const draw=()=>{act.innerHTML='';if(spec&&!fl){const x=E('button','st-chk','Comprobar');x.type='button';x.onclick=chk;act.append(x)}else if(fl){const g=E('div','st-rt');['Fallé','Me costó','Lo recuerdo','Lo domino'].forEach((n,r)=>{if(!allow[r])return;const x=E('button','r'+r);x.type='button';x.innerHTML='<span>'+(spec&&r===0&&!allow[1]?'Continuar':n)+'</span><small>'+rateLbl(c,r)+'</small>';x.onclick=()=>go(r);g.append(x)});if(spec&&allow.filter(Boolean).length<4)g.style.gridTemplateColumns='repeat('+allow.filter(Boolean).length+',1fr)';act.append(g)}window.LZAU&&LZAU.ver({fc,inn,fl,flip,go,busy:()=>busy})};
+  const draw=()=>{act.innerHTML='';if(spec&&!fl){const x=E('button','st-chk','Comprobar');x.type='button';x.onclick=chk;act.append(x)}else if(fl){const g=E('div','st-rt');['Otra vez','Difícil','Bien','Fácil'].forEach((n,r)=>{if(!allow[r])return;const x=E('button','r'+r);x.type='button';x.innerHTML='<span>'+(spec&&r===0&&!allow[1]?'Continuar':n)+'</span><small>'+rateLbl(c,r)+'</small>';x.onclick=()=>go(r);g.append(x)});if(spec&&allow.filter(Boolean).length<4)g.style.gridTemplateColumns='repeat('+allow.filter(Boolean).length+',1fr)';act.append(g)}window.LZAU&&LZAU.ver({fc,inn,fl,flip,go,busy:()=>busy})};
   const go=r=>{if(busy||!allow[r])return;busy=true;stopT();combo=r>=2?combo+1:0;try{window.LZSND&&LZSND.play('r'+r)}catch(_){}
    if(combo&&combo%5===0){confetti(35);T('🔥 ¡'+combo+' seguidas!')}
    const x=[-110,-60,60,110][r];fc.classList.add('nf-go');fc.append(E('div','nf-stamp s'+r,['OTRA VEZ','CASI','¡BIEN!','¡DOMINADA!'][r]));if(r===3&&combo%5!==0)confetti(28);fc.animate([{transform:fc.style.transform||'none',opacity:1},{transform:'translateX('+x+'%) rotate('+x/8+'deg)',opacity:0}],{duration:240,delay:260,easing:'cubic-bezier(.5,-.2,.8,.6)',fill:'forwards'}).onfinish=()=>{busy=false;if(fc.isConnected&&cur===c)rate(r)}};
@@ -1323,8 +1323,8 @@ function runStudy(d,cards){
   const dist=[0,0,0,0];for(const o of ops)dist[o[2]]++;const e=E('div','es-empty ss-sum');
   e.innerHTML='<div class="cx-ring" style="--p:'+pc+'"><b>'+pc+'%</b></div><h3>'+(!n?'Sesión sin repasos':pc>=80?'¡Brillante!':pc>=50?'¡Buen avance!':'Cada repaso cuenta')+'</h3>'
    +'<div class="ss-grid"><div><b>'+n+'</b><span>respuestas</span></div><div><b>'+cards2+'</b><span>tarjetas distintas</span></div><div><b>'+ok+'</b><span>correctas</span></div><div><b>'+bad+'</b><span>incorrectas</span></div><div><b>'+fmtSecs(secs)+'</b><span>tiempo de estudio</span></div><div><b>'+pn+'</b><span>pendientes</span></div></div>'
-   +'<div class="cd-meta">Precisión observada: '+pc+' % (correcta = «Lo recuerdo» o «Lo domino»; incorrecta = «Fallé» o «Me costó»).</div>'
-   +'<div class="ss-dist">'+['Fallé','Me costó','Lo recuerdo','Lo domino'].map((l,i)=>'<div class="r'+i+'"><span>'+l+'</span><i style="--w:'+(n?dist[i]/n*100:0)+'%"></i><b>'+dist[i]+'</b></div>').join('')+'</div>'
+   +'<div class="cd-meta">Precisión observada: '+pc+' % (correcta = «Bien» o «Fácil»; incorrecta = «Otra vez» o «Difícil»).</div>'
+   +'<div class="ss-dist">'+['Otra vez','Difícil','Bien','Fácil'].map((l,i)=>'<div class="r'+i+'"><span>'+l+'</span><i style="--w:'+(n?dist[i]/n*100:0)+'%"></i><b>'+dist[i]+'</b></div>').join('')+'</div>'
    +'<div>🔥 Racha: '+gameInfo().streak+' · Hoy: '+gameInfo().today+' repasos</div>';if(n){confetti(60);window.LZSND&&LZSND.play('fin')}
   const r=E('div','es-row');r.style.cssText='justify-content:center;flex-wrap:wrap;gap:8px';if(rest.length)r.append(tbtn('play','Repasar '+rest.length+' pendientes',()=>runStudy(d,rest),'pri'));if(!d.multi)r.append(tbtn('flip','Volver a estudiar',()=>studySetup(d)));r.append(tbtn('folder','Menú de mazos',()=>{saveCards();screenDecks()}));if(!d.multi)r.append(tbtn('search','Estadísticas',()=>screenStats(d)));e.append(r);;b.append(e)};
  const upU=()=>{ub.disabled=!hist.length};
@@ -1703,7 +1703,7 @@ async function exportFlow(decks){
 /* ======================= Tipos de tarjeta (11) =======================
    t: basic | rev | mcq | tf | fill | cloze | img | aud | type | match | order   (sin «t» = básica: compatibilidad total)
    Los tipos con evaluación (mcq, tf, fill, img, aud, type, match, order) comprueban la respuesta y limitan las calificaciones:
-   incorrecta → solo «Fallé»; casi correcta → «Fallé» o «Me costó»; correcta → «Me costó», «Lo recuerdo» o «Lo domino». FSRS no cambia. */
+   incorrecta → solo «Otra vez»; casi correcta → «Otra vez» o «Difícil»; correcta → «Difícil», «Bien» o «Fácil». FSRS no cambia. */
 const TL=[['basic','Básica'],['cloze','Cloze'],['rev','Inversa'],['occ','Oclusión de imagen'],['mcq','Opción múltiple'],['tf','Verdadero o falso'],['fill','Completar espacios'],['img','Imagen'],['aud','Audio'],['type','Escritura'],['match','Relacionar'],['order','Ordenar']];
 const NEWT=['basic','cloze','rev','occ'];
 const TYK=['t','opts','ci','tv','ex','fl','cz','cn','grp','pairs','items','pt','czh','occ','oi'];       /* campos propios de los tipos (se exportan/importan) */
@@ -1790,7 +1790,7 @@ const TYPES={
 
 /* ===== Estadísticas: salen SOLO del historial (CARDS.log) y de la memoria FSRS de cada tarjeta ===== */
 const fmtSecs=s=>{s=Math.round(s);return s<60?s+' s':s<3600?Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s':Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0')+' min'};
-/* Precisión observada: de las respuestas reales del historial, cuántas fueron «Lo recuerdo» o «Lo domino» */
+/* Precisión observada: de las respuestas reales del historial, cuántas fueron «Bien» o «Fácil» */
 function obsAcc(cards,days){const ids=new Set(cards.map(c=>c.id)),t0=days===1?sod(Date.now()):days?Date.now()-days*DAY:0;let n=0,ok=0,secs=0;const dist=[0,0,0,0];
  for(const l of CARDS.log||[])if(l[0]>=t0&&ids.has(l[1])){n++;if(l[2]>=2)ok++;dist[l[2]]++;secs+=l[15]||0}return{n,ok,acc:n?ok/n:null,dist,secs}}
 /* Retención estimada: probabilidad media de recordar HOY cada tarjeta ya aprendida, calculada por FSRS (no sale de las respuestas) */
@@ -1831,8 +1831,8 @@ function screenStats(d){
  const pg=E('div','sx-pg');pg.innerHTML='<i style="width:'+(tot?Math.max(vistas/tot*100,vistas?1.5:0):0).toFixed(1)+'%"></i>';
  b.append(card('Tus tarjetas',sxDonut(cardsSegs,[String(ringN),'en estudio']),pg,E('div','sx-nt',tot?'Ya empezaste '+vistas+' de '+tot+' tarjetas ('+(vistas/tot*100<1&&vistas?'<1':Math.round(vistas/tot*100))+' %). Toca un color para ver el detalle.':'Todavía no hay tarjetas.')));
  /* 3) Cómo respondiste (torta) */
- const ans=[{l:'Fallé',c:'#e5484d',h:'No la sabías'},{l:'Me costó',c:'#f59e0b',h:'La recordaste con esfuerzo'},{l:'Lo recuerdo',c:'#38bdf8',h:'La sabías'},{l:'Lo domino',c:'#22c55e',h:'Muy fácil'}].map((x,i)=>({...x,n:o30.dist[i]}));
- b.append(card('Cómo respondiste · 30 días',sxDonut(ans,[o30.n?pct(o30.acc):'—',o30.n?'de aciertos':'sin respuestas']),E('div','sx-nt',o30.n?'Acierto = «Lo recuerdo» o «Lo domino» ('+o30.ok+' de '+o30.n+'). Si deshaces una respuesta, no se cuenta.':'Aún no has respondido.')));
+ const ans=[{l:'Otra vez',c:'#e5484d',h:'No la sabías'},{l:'Difícil',c:'#f59e0b',h:'La recordaste con esfuerzo'},{l:'Bien',c:'#38bdf8',h:'La sabías'},{l:'Fácil',c:'#22c55e',h:'Muy fácil'}].map((x,i)=>({...x,n:o30.dist[i]}));
+ b.append(card('Cómo respondiste · 30 días',sxDonut(ans,[o30.n?pct(o30.acc):'—',o30.n?'de aciertos':'sin respuestas']),E('div','sx-nt',o30.n?'Acierto = «Bien» o «Fácil» ('+o30.ok+' de '+o30.n+'). Si deshaces una respuesta, no se cuenta.':'Aún no has respondido.')));
  /* 4) Memoria de hoy */
  const mem=E('div','sx-card sx-mem'),mx=E('div');mx.append(E('div','sx-ct','Memoria de hoy'),E('div','sx-hs',er.n?'en '+er.n+(er.n===1?' tarjeta aprendida':' tarjetas aprendidas'):'Aún no hay tarjetas aprendidas'),E('div','sx-nt','Cálculo de cuánto recuerdas ahora. Justo después de estudiar sale muy alto.'));
  mem.append(sxRing(er.n?er.r:0,'#22c55e',er.n?pct(er.r):'—','',92),mx);b.append(mem);
