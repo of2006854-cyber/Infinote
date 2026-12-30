@@ -1,11 +1,11 @@
 package com.lienzo.app;
 
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-
-import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -14,28 +14,21 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 
-/* Actualización de la parte nativa: descarga el APK nuevo (publicado en GitHub) y abre el
-   instalador de Android. Android obliga a que el usuario confirme la instalación.
+/* Actualización de la parte nativa: descarga el APK nuevo (publicado en GitHub) y lo instala
+   desde la app. Android puede pedir confirmación.
    El APK nuevo va firmado con la MISMA llave, así que se instala encima y conserva los datos. */
 @CapacitorPlugin(name = "ActualizadorNativo")
 public class ActualizadorNativoPlugin extends Plugin {
 
     private volatile boolean ocupado = false;
-
-    @Override
-    public void load() {
-        // Borra el APK que quedó de una instalación anterior
-        try {
-            File f = new File(new File(getContext().getCacheDir(), "updates"), "Lienzo.apk");
-            if (f.exists()) f.delete();
-        } catch (Exception ignored) { }
-    }
 
     /* ¿Tiene Lienzo permiso para instalar aplicaciones? */
     @PluginMethod
@@ -44,6 +37,7 @@ public class ActualizadorNativoPlugin extends Plugin {
         boolean ok = Build.VERSION.SDK_INT < 26
                 || getContext().getPackageManager().canRequestPackageInstalls();
         o.put("puedeInstalar", ok);
+        o.put("sinConfirmar", Build.VERSION.SDK_INT >= 31);
         call.resolve(o);
     }
 
@@ -62,7 +56,7 @@ public class ActualizadorNativoPlugin extends Plugin {
     }
 
     @PluginMethod
-    public void descargarEInstalar(final PluginCall call) {
+    public void descargar(final PluginCall call) {
         final String url = call.getString("url");
         final String sha = call.getString("sha256");
         if (url == null || !url.startsWith("https://")) {
@@ -82,7 +76,14 @@ public class ActualizadorNativoPlugin extends Plugin {
                     File dir = new File(getContext().getCacheDir(), "updates");
                     if (!dir.exists()) dir.mkdirs();
                     File out = new File(dir, "Lienzo.apk");
-                    if (out.exists()) out.delete();
+                    /* si ya se descargó completo antes, se reutiliza */
+                    if (out.exists()) {
+                        if (sha != null && sha.length() > 0 && sha.trim().equalsIgnoreCase(huella(out))) {
+                            call.resolve();
+                            return;
+                        }
+                        out.delete();
+                    }
 
                     c = (HttpURLConnection) new URL(url).openConnection();
                     c.setConnectTimeout(15000);
@@ -124,22 +125,67 @@ public class ActualizadorNativoPlugin extends Plugin {
                         }
                     }
 
-                    Uri uri = FileProvider.getUriForFile(getContext(),
-                            getContext().getPackageName() + ".fileprovider", out);
-                    Intent i = new Intent(Intent.ACTION_VIEW);
-                    i.setDataAndType(uri, "application/vnd.android.package-archive");
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    getContext().startActivity(i);
-
-                    JSObject r = new JSObject();
-                    r.put("instalando", true);
-                    call.resolve(r);
+                    call.resolve();
                 } catch (Exception e) {
                     call.reject(e.getMessage() == null ? "No se pudo descargar" : e.getMessage());
                 } finally {
                     ocupado = false;
                     if (c != null) c.disconnect();
                 }
+            }
+        }).start();
+    }
+
+    private String huella(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+
+    /* Instala el APK ya descargado. En Android 12+, cuando la app se actualiza a sí misma,
+       puede hacerlo sin pedir confirmación. La app se cierra al instalarse. */
+    @PluginMethod
+    public void instalar(final PluginCall call) {
+        final File apk = new File(new File(getContext().getCacheDir(), "updates"), "Lienzo.apk");
+        if (!apk.exists()) {
+            call.reject("Todavía no se descargó la actualización");
+            return;
+        }
+        new Thread(() -> {
+            PackageInstaller.Session ses = null;
+            try {
+                PackageInstaller pi = getContext().getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams p =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                p.setAppPackageName(getContext().getPackageName());
+                if (Build.VERSION.SDK_INT >= 31) {
+                    p.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
+                int id = pi.createSession(p);
+                ses = pi.openSession(id);
+                try (InputStream in = new FileInputStream(apk);
+                     OutputStream os = ses.openWrite("base.apk", 0, apk.length())) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                    ses.fsync(os);
+                }
+                Intent i = new Intent(getContext(), InstalacionReceiver.class);
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                        | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                ses.commit(PendingIntent.getBroadcast(getContext(), id, i, flags).getIntentSender());
+                call.resolve();
+            } catch (Exception e) {
+                if (ses != null) ses.abandon();
+                call.reject(e.getMessage() == null ? "No se pudo instalar" : e.getMessage());
+            } finally {
+                if (ses != null) ses.close();
             }
         }).start();
     }

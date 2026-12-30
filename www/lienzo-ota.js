@@ -1,7 +1,7 @@
 /* ===== InfiNote · actualizaciones automáticas (OTA) =====
    Parte web   : descarga el paquete nuevo desde GitHub y lo aplica sin reinstalar
                  (plugin @capgo/capacitor-updater en modo manual: no usa ningún servidor de terceros).
-   Parte nativa: avisa de un APK nuevo, lo descarga y abre el instalador de Android (hay que confirmar).
+   Parte nativa: descarga sola el APK nuevo y lo instala desde la app (Android puede pedir confirmar).
    Datos       : no se tocan. Notas, tarjetas y ajustes viven en el almacenamiento de la app (mismo origen
                  https://localhost), que sobrevive al cambio de paquete web y a instalar el APK encima.
    Sin internet: se usa lo ya instalado; la comprobación falla en silencio.
@@ -113,11 +113,7 @@ async function comprobar(manual) {
       setEstado('Estás al día ✓ (web ' + (info.web || '?') + ')');
     }
     if (nativeNew) {
-      setEstado('Hay una actualización nativa (' + (n.versionName || n.versionCode) + ').');
-      if (!ST.nativeAvisado || ST.nativeAvisado !== n.versionCode) {
-        ST.nativeAvisado = n.versionCode; save();
-        aviso('Hay una actualización nativa de InfiNote', 'Instalar', function () { instalarNativo(); });
-      }
+      prepararNativo(); // en segundo plano: no bloquea las demás comprobaciones
     }
   } catch (e) {
     setEstado('No se pudo comprobar. Se usa la versión instalada. ' + detalle(e));
@@ -165,22 +161,51 @@ async function aplicar() {
   }
 }
 
-/* ---------- parte nativa ---------- */
+/* ---------- parte nativa: se descarga sola y se instala desde la app ---------- */
+var descargando = false, listo = 0, escuchando = false, arranque = Date.now();
+
+async function prepararNativo() {
+  var n = nativeNew; if (!n || !NA || descargando) return;
+  descargando = true;
+  try {
+    if (!escuchando) {
+      escuchando = true;
+      try { NA.addListener('progreso', function (e) { setEstado('Descargando actualización nativa… ' + e.pct + '%'); }); } catch (e) {}
+    }
+    setEstado('Descargando actualización nativa…');
+    await NA.descargar({ url: n.url, sha256: n.sha256 || '' });
+    listo = n.versionCode;
+    var s = await NA.estado();
+    setEstado('Actualización nativa ' + (n.versionName || n.versionCode) + ' lista para instalar.');
+    // recién abierta la app: se instala sola (una sola vez por versión, para no insistir)
+    if (s.puedeInstalar && s.sinConfirmar && Date.now() - arranque < 60000 && ST.autoNativo !== n.versionCode) {
+      ST.autoNativo = n.versionCode; save();
+      await instalarNativo();
+    } else {
+      aviso('Actualización de InfiNote lista', 'Instalar', instalarNativo);
+    }
+  } catch (e) {
+    setEstado('Falló la actualización nativa. ' + detalle(e));
+  } finally { descargando = false; }
+}
+
 async function instalarNativo() {
   var n = nativeNew; if (!n || !NA) return;
+  if (listo !== n.versionCode) return prepararNativo();
   try {
     var s = await NA.estado();
     if (!s.puedeInstalar) {
       setEstado('Activa "Permitir desde esta fuente" para InfiNote y vuelve a tocar Instalar.');
+      aviso('Permite que InfiNote se actualice', 'Instalar', instalarNativo);
       await NA.abrirPermiso(); return;
     }
-    try { NA.addListener('progreso', function (e) { setEstado('Descargando actualización nativa… ' + e.pct + '%'); }); } catch (e) {}
-    setEstado('Descargando actualización nativa…');
     await guardarTodo();
-    await NA.descargarEInstalar({ url: n.url, sha256: n.sha256 || '' });
-    setEstado('Confirma la instalación en la pantalla de Android.');
+    setEstado('Instalando… InfiNote se cerrará; ábrela de nuevo en unos segundos.');
+    aviso('Instalando: InfiNote se cerrará. Ábrela de nuevo.', 'OK', function () {});
+    await sleep(2500);
+    await NA.instalar();
   } catch (e) {
-    setEstado('No se pudo instalar: ' + (e && e.message ? e.message : 'error'));
+    setEstado('No se pudo instalar. ' + detalle(e));
   }
 }
 
