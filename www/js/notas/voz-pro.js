@@ -23,7 +23,7 @@ let lib=null,fila=Promise.resolve();
 function piper(texto){const voz=PIPER[cfg.v]||PIPER.Kore,r=fila.then(async()=>{try{lib=lib||await import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm');
   return await lib.predict({text:texto,voiceId:voz},x=>{if(x.total&&x.loaded<x.total)ver('Descargando voz Piper: '+Math.round(x.loaded*100/x.total)+'%')})}
   catch(e){throw new Error('Piper: '+((e&&e.message)||e))}});fila=r.catch(()=>{});return r}
-async function con(texto,p){if(p==='piper')return piper(texto);const k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca 🔑.');
+async function con(texto,p){if(p==='piper')return piper(texto);const k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca ⚙.');
  let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   if(lleno[mod]>Date.now())continue;
   for(const idioma of [true,false])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto,...(idioma&&voz.voice&&{speechMetadata:{style:'voz natural y cálida, como un profesor que explica, con pausas y entonación, en español latino'}})}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz,...(idioma&&{languageCode:'es-US'})}}},{'x-goog-api-key':k});
@@ -32,7 +32,14 @@ async function con(texto,p){if(p==='piper')return piper(texto);const k=cfg.keys[
  if(!fallo){fallo=new Error('Todos los modelos de Gemini están sin cupo por ahora.');fallo.status=429}
  throw fallo}
 const enCurso=new Map();
-function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await idb('readonly',s=>s.get(key)).catch(()=>null);if(!b){b=await pedir(t);await idb('readwrite',s=>s.put(b,key)).catch(()=>{})}return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
+/* copia permanente: un archivo por parte en la carpeta privada de la app; nunca se borra solo */
+const arch=k=>({path:'voz-audio/'+k+'.wav',directory:'DATA'});
+const aB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function leer(k){if(FS())try{return wav(bytes((await FS().readFile(arch(k))).data))}catch(e){}return null}
+async function grabar(k,b){if(FS())try{await FS().writeFile({...arch(k),data:await aB64(b),recursive:true});return true}catch(e){decir('No se pudo guardar en el teléfono: revisa el espacio libre.')}return false}
+function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await leer(key);if(b)return b;
+ b=await idb('readonly',s=>s.get(key)).catch(()=>null);const nuevo=!b;if(nuevo)b=await pedir(t);
+ if(!await grabar(key,b)&&nuevo)await idb('readwrite',s=>s.put(b,key)).catch(()=>{});return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
 const cola=new Map(),espera=ms=>new Promise(r=>setTimeout(r,ms));let corriendo=false,total=0,aviso='',ver=()=>{};
 const decir=m=>{aviso=m;ver(m)};
 const contadas=new Set();
@@ -48,7 +55,7 @@ async function correr(){if(corriendo)return;corriendo=true;let saltados=0,parar=
      else if(n>=5){cola.delete(x);saltados++}else{cola.set(x,n+1);await espera(3000)}}}
    activos.delete(x)}}
  await Promise.all([obrero(),obrero(),obrero()]);
- if(total&&!parar)decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca ⬇ Guardar para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false;if(cola.size)correr()}
+ if(total&&!parar)decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca Guardar audio para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false;if(cola.size)correr()}
 function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorAll('p,li,h1,h2,h3,h4,h5,tr,pre,blockquote');(h.length?[...h].filter(x=>!x.querySelector('p,li,tr')):[e]).forEach(x=>hojas.push(x))});
  const out=[];let c=null;for(const el of hojas){let t=el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]|\[\d+(?:[,–-]\s*\d+)*\]|https?:\/\/\S+|www\.\S+/g,'').replace(/\s+/g,' ').trim();if(!t||/^(fuente( original)?s?\s*:|disponible en|recuperado de|referencias?\.?$|bibliograf[ií]a\.?$)/i.test(t))continue;if(!/[.!?:;,]$/.test(t))t+='.';
   const partes=t.length>max?t.match(new RegExp('[\\s\\S]{1,'+max+'}(\\s|$)|\\S{'+max+'}','g')):[t];
@@ -57,10 +64,15 @@ function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorA
 let cerrarAct=null;
 async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  const a=new Audio(),bar=document.createElement('div');let lista=[],i=0,gen=0,url='',fin=0,vivo=true;
- bar.style.cssText='position:sticky;bottom:0;background:#11212D;color:#fff;padding:10px;border-radius:14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:5';
+ bar.className='lzv';
  const sel=(k,o)=>'<select data-k="'+k+'">'+o.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
- bar.innerHTML=sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'⏲ no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
- '<button data-a="atras">−10 s</button><button data-a="play">▶ Reproducir</button><button data-a="adel">+10 s</button><button data-a="todo">⬇ Guardar</button><button data-a="clave">🔑</button><button data-a="x">✕</button><small style="width:100%;text-align:center"></small><small id="car" style="width:100%;text-align:center;opacity:.7"></small>';
+ bar.innerHTML='<style>.lzv{position:sticky;bottom:8px;z-index:5;background:#11212DF2;color:#fff;border:1px solid #253745;border-radius:22px;padding:6px 8px;box-shadow:0 6px 20px #0007}'+
+ '.lzv .f{display:flex;align-items:center;gap:4px}.lzv button{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:40px;border-radius:20px;text-align:center;font-size:15px;flex:none}.lzv button:active{background:#ffffff22}'+
+ '.lzv [data-a=play]{width:46px;height:46px;border-radius:23px;background:#CCD0CF;color:#06141B;font-size:19px}.lzv .i{flex:1;min-width:0;padding:0 4px}.lzv small{display:block;font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lzv #car{opacity:.65}'+
+ '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 2px 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%;height:36px;margin:0;padding:0 8px;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
+ '<div class="m" hidden>'+sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'Temporizador: no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
+ '<button data-a="todo">Guardar audio</button><button data-a="clave">Clave de Gemini</button></div>'+
+ '<div class="f"><button data-a="play" aria-label="Reproducir">▶\uFE0E</button><button data-a="atras" aria-label="Retroceder 10 segundos">−10</button><button data-a="adel" aria-label="Adelantar 10 segundos">+10</button><div class="i"><small></small><small id="car"></small></div><button data-a="mas" aria-label="Opciones">⚙\uFE0E</button><button data-a="x" aria-label="Cerrar">✕</button></div>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
  const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:700)};armar();
@@ -73,15 +85,16 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
    a.currentTime=t<0?Math.max(0,a.duration+t):Math.min(t,a.duration);a.playbackRate=+cfg.r;marca();lista[n].els[0].scrollIntoView({block:'center',behavior:'smooth'});info((n+1)+' de '+lista.length);
    if(auto)await a.play();todo()}catch(e){if(m===gen)info(e.message)}}
  const todo=()=>encolar(lista);ver=m=>{if(vivo)$('#car').textContent=m};if(corriendo)ver(aviso);
- a.onplay=()=>bp.textContent='⏸ Pausa';a.onpause=()=>{bp.textContent='▶ Reanudar';recordar()};
+ a.onplay=()=>bp.textContent='⏸\uFE0E';a.onpause=()=>{bp.textContent='▶\uFE0E';recordar()};
  a.ontimeupdate=()=>{if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;a.pause()}};
  a.onended=()=>{if(lista[i+1])poner(i+1,0,true);else{delete cfg.pos[id];guardar();info('Fin de la nota')}};
  const cerrar=()=>{if(!vivo)return;a.pause();recordar();vivo=false;gen++;lista.forEach(x=>x.els.forEach(e=>e.style.background=''));bar.remove();obs.disconnect();if(url)URL.revokeObjectURL(url);cerrarAct=null};
  const obs=new MutationObserver(()=>{if(!bar.isConnected||root.hidden)cerrar()});obs.observe(root,{childList:true,attributes:true});cerrarAct=cerrar;
  bar.onchange=e=>{const k=e.target.dataset.k,v=e.target.value;if(k==='s'){fin=v>0?Date.now()+v*6e4:0;return}
-  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cola.clear();cfg[k]=v;a.removeAttribute('src');bp.textContent='▶ Reproducir';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
+  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cola.clear();cfg[k]=v;a.removeAttribute('src');bp.textContent='▶\uFE0E';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
  bar.onclick=async e=>{const c=e.target.dataset.a;if(!c)return;
   if(c==='x')return cerrar();
+  if(c==='mas'){const m=$('.m');m.hidden=!m.hidden;return}
   if(c==='clave'){if(cfg.p==='piper')return info('Piper no necesita clave');const k=prompt('Pega tu clave de '+'Gemini (AI Studio)'+':',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
   if(!lista.length)return info('La nota no tiene texto');
   if(c==='play'){if(!a.src)return poner(i,(cfg.pos[id]&&cfg.pos[id].i===i&&cfg.pos[id].t)||0,true);return a.paused?a.play():a.pause()}
