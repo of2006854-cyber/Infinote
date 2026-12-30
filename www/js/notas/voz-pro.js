@@ -9,9 +9,9 @@ const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('lzvoz',1);r.onupgrade
 async function idb(mode,fn){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
 const hash=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return a.toString(36)+b.toString(36)+s.length};
 const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
-function wav(u){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob([u],{type:'audio/wav'});
+function wav(u,hz=24000){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob([u],{type:'audio/wav'});
  const h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
- w(0,'RIFF');h.setUint32(4,36+u.length,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,u.length,true);
+ w(0,'RIFF');h.setUint32(4,36+u.length,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,hz,true);h.setUint32(28,hz*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,u.length,true);
  return new Blob([h,u],{type:'audio/wav'})}
 async function post(url,body,head){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...head},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(150000):undefined});const j=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(r.status===429?'Límite de Google: '+((j.error&&j.error.message)||'').slice(0,220):'Google '+r.status+': '+((j.error&&j.error.message)||''));e.status=r.status;throw e}return j}
@@ -80,12 +80,27 @@ function trozos(els,max){const out=[];let c=null;for(const bq of bloques(els)){
 /* ajusta el comienzo de cada frase a las pausas reales de la voz */
 async function alinear(parte,blob){const buf=await blob.arrayBuffer(),rate=new DataView(buf).getUint32(28,true)/2,pcm=new Int16Array(buf,44,(buf.byteLength-44)>>1),paso=Math.round(rate*.02),e=[];
  for(let i=0;i+paso<=pcm.length;i+=paso){let s=0;for(let j=i;j<i+paso;j+=4)s+=Math.abs(pcm[j]);e.push(s/(paso/4))}
- const um=e.reduce((x,y)=>x+y,0)/(e.length||1)*.12,pausas=[];let ini=-1,voz0=0,voz1=e.length;
- for(let i=0;i<=e.length;i++){const callado=i<e.length&&e[i]<um;if(callado){if(ini<0)ini=i}else if(ini>=0){if(ini===0)voz0=i*.02;else if(i===e.length)voz1=ini;else if(i-ini>=9)pausas.push(i*.02);ini=-1}}
+ const um=e.reduce((x,y)=>x+y,0)/(e.length||1)*.12,pausas=[],huecos=[];let ini=-1,voz0=0,voz1=e.length;
+ for(let i=0;i<=e.length;i++){const callado=i<e.length&&e[i]<um;if(callado){if(ini<0)ini=i}else if(ini>=0){if(ini===0)voz0=i*.02;else if(i===e.length)voz1=ini;else{if(i-ini>=6)huecos.push([ini*.02,i*.02]);if(i-ini>=9)pausas.push(i*.02)}ini=-1}}
  const fin=voz1*.02,peso=parte.fr.map(f=>f.tx.length+(/[.!?]$/.test(f.tx)?8:3)),total=peso.reduce((x,y)=>x+y,0),t=[voz0];let ac=0,desfase=0;
  for(let k=1;k<peso.length;k++){ac+=peso[k-1];const est=voz0+(fin-voz0)*ac/total+desfase;let mejor=null;for(const q of pausas)if(q>t[k-1]+.3&&Math.abs(q-est)<2.5&&(mejor===null||Math.abs(q-est)<Math.abs(mejor-est)))mejor=q;
   if(mejor!==null)desfase+=(mejor-est)*.7;t.push(Math.max(t[k-1]+.1,mejor===null?est:mejor))}
- t.push(Math.max(fin,t[t.length-1]+.1));return t}
+ t.push(Math.max(fin,t[t.length-1]+.1));return{t,huecos,pausas,fin:t[t.length-1]}}
+/* Gemini escucha el audio y dice en qué segundo empieza cada frase; se guarda junto al audio */
+async function marcasReales(parte,blob,key,base){const k=cfg.keys.gem,doc={path:'voz-audio/'+key+'.json',directory:'DATA',encoding:'utf8'},n=parte.fr.length;let r=null;
+ if(FS())try{r=JSON.parse((await FS().readFile(doc)).data)}catch(e){}
+ if(!r&&k&&n>1){const pcm=new Int16Array(await blob.arrayBuffer(),44),chico=new Int16Array(Math.floor(pcm.length/3));for(let i=0;i<chico.length;i++)chico[i]=(pcm[i*3]+pcm[i*3+1]+pcm[i*3+2])/3;
+  const data=await aB64(wav(new Uint8Array(chico.buffer),8000)),text='El audio lee en orden estas '+n+' frases. Escúchalo y devuelve SOLO un array JSON de '+n+' números: el segundo exacto, con decimales, en que se empieza a oír cada frase.\n'+parte.fr.map((f,i)=>(i+1)+'. '+f.tx).join('\n');
+  for(const mod of ['gemini-3.8-flash','gemini-3.5-flash-lite'])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{inlineData:{mimeType:'audio/wav',data}},{text}]}],generationConfig:{responseMimeType:'application/json',temperature:0}},{'x-goog-api-key':k});
+    r=JSON.parse(j.candidates[0].content.parts.map(x=>x.text||'').join(''));break}catch(e){r=null}
+  if(r&&FS())FS().writeFile({...doc,data:JSON.stringify(r),recursive:true}).catch(()=>{})}
+ if(!Array.isArray(r)||r.length!==n||r.some((x,i)=>typeof x!=='number'||x<0||x>base.fin+1.5||(i&&x<r[i-1])))return null;
+ const s=r.map(x=>{let m=x;for(const q of base.pausas)if(Math.abs(q-x)<.9&&(m===x||Math.abs(q-x)<Math.abs(m-x)))m=q;return m});
+ for(let i=1;i<n;i++)if(s[i]<=s[i-1])s[i]=s[i-1]+.1;return{...base,t:[...s,Math.max(base.fin,s[n-1]+.1)]}}
+/* palabra actual: descuenta los silencios y da más tiempo a las palabras largas y a las cifras */
+function letraEn(f,ini,fin,s,huecos){const voz=h=>{let v=Math.max(0,h-ini);for(const [a,b] of huecos)v-=Math.max(0,Math.min(b,h)-Math.max(a,ini));return v};
+ const frac=Math.min(.999,Math.max(0,voz(s)/(voz(fin)||1))),w=[...f.tx.matchAll(/\S+/g)],peso=w.map(x=>Math.max(1,(x[0].match(/[aeiouáéíóúü]+/gi)||[]).length+(x[0].match(/\d/g)||[]).length*2.2+(/[,;:.]$/.test(x[0])?.6:0)));
+ let meta=frac*peso.reduce((a,b)=>a+b,0);for(let i=0;i<w.length;i++){if(meta<peso[i])return w[i];meta-=peso[i]}return w[w.length-1]}
 const rango_=(m,i,j)=>{const r=document.createRange();r.setStart(m[i][0],m[i][1]);r.setEnd(m[j][0],m[j][1]+1);return r};
 let cerrarAct=null;
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -102,12 +117,13 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  '.lzv .f [data-a=play]{width:52px!important;height:52px!important;line-height:50px!important;border-radius:26px!important;background:#CCD0CF!important;color:#06141B!important}.lzv small{display:block;font-size:11px;line-height:1.3;text-align:center;opacity:.75}.lzv small:empty{display:none}'+
  '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 0 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%!important;min-width:0!important;height:36px!important;margin:0!important;padding:0 8px!important;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
  '<div class="m" hidden>'+sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'Temporizador: no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
+ sel('o',[[0,'Resaltado: normal'],[.3,'Adelantar 0,3 s'],[.6,'Adelantar 0,6 s'],[1,'Adelantar 1 s'],[-.3,'Atrasar 0,3 s'],[-.6,'Atrasar 0,6 s']])+
  '<button data-a="todo">Guardar audio</button><button data-a="clave">Clave de Gemini</button></div>'+
  '<small></small><small id="car"></small><div class="t"><span id="ya">0:00</span><input type="range" min="0" value="0" step="1" aria-label="Posición"><span id="tot">0:00</span></div>'+
  '<div class="f">'+bt('inicio','Volver al inicio',ic('M6 5h2v14H6zM19 5v14l-10-7z'))+bt('atras','Retroceder 10 segundos','−10')+bt('play','Reproducir o pausar',PLAY)+bt('adel','Adelantar 10 segundos','+10')+bt('mas','Opciones','⚙\uFE0E')+bt('x','Cerrar','✕')+'</div>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]'),rango=$('input');
  const antes=root.style.paddingBottom;root.style.paddingBottom='170px';
- ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
+ cfg.o=cfg.o||0;['p','v','r','o'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
  const suma=n=>dur.slice(0,n).reduce((s,x)=>s+x,0);
  const pintar=()=>{const ya=suma(i)+(a.src&&listo?a.currentTime:0),tot=suma(dur.length);rango.max=Math.round(tot);if(!arrastra){rango.value=Math.round(ya);$('#ya').textContent=mmss(ya)}$('#tot').textContent=mmss(tot)};
  /* una sola línea de tiempo: duración real de lo guardado, estimada en lo que falta */
@@ -117,10 +133,10 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;pintar()}
  const HL=window.CSS&&CSS.highlights&&window.Highlight;let tiempos=null,cual=-1,raf=0;
  const marca=()=>{if(HL){CSS.highlights.delete('lzs');CSS.highlights.delete('lzw')}lista.forEach(x=>x.els.forEach(e=>e.style.background=''));cual=-1};
- const seguir=()=>{const p=lista[i];if(!listo||!tiempos||!p)return;const s=a.currentTime+.08;let k=0;while(k<p.fr.length-1&&s>=tiempos[k+1])k++;const f=p.fr[k];
+ const seguir=()=>{const p=lista[i];if(!listo||!tiempos||!p)return;const s=a.currentTime+.08+(+cfg.o||0),T=tiempos.t;let k=0;while(k<p.fr.length-1&&s>=T[k+1])k++;const f=p.fr[k];
   try{if(k!==cual){cual=k;const r=rango_(f.m,0,f.m.length-1);if(HL)CSS.highlights.set('lzs',new Highlight(r));else{p.els.forEach(e=>e.style.background='');f.m[0][0].parentElement.style.background='rgba(233,170,0,.3)'}
     const q=r.getBoundingClientRect();if(q.top<innerHeight*.2||q.bottom>innerHeight*.65)f.m[0][0].parentElement.scrollIntoView({block:'center',behavior:'smooth'})}
-   if(HL){const c=Math.min(f.tx.length-1,Math.max(0,Math.floor((s-tiempos[k])/(tiempos[k+1]-tiempos[k])*f.tx.length)));let x=f.tx.lastIndexOf(' ',c)+1,y=f.tx.indexOf(' ',c);if(y<0)y=f.tx.length;if(y>x)CSS.highlights.set('lzw',new Highlight(rango_(f.m,x,y-1)))}}catch(e){}};
+   if(HL){const w=letraEn(f,T[k],T[k+1],s,tiempos.huecos);if(w)CSS.highlights.set('lzw',new Highlight(rango_(f.m,w.index,w.index+w[0].length-1)))}}catch(e){}};
  const bucle=()=>{seguir();raf=vivo&&!a.paused?requestAnimationFrame(bucle):0};
  const recordar=()=>{if(listo&&!acabo){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
  const parar=()=>{gen++;quiere=false;listo=false;a.pause();a.removeAttribute('src');bp.innerHTML=PLAY};
@@ -128,6 +144,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'));a.src=url});if(m!==gen)return;
    if(isFinite(a.duration))dur[n]=a.duration;a.currentTime=Math.max(0,Math.min(t<0?a.duration+t:t,a.duration-.1));a.playbackRate=+cfg.r;marca();tiempos=await alinear(lista[n],b).catch(()=>null);if(m!==gen)return;listo=true;info('');pintar();seguir();
+   if(tiempos&&cfg.p==='gem'){const base=tiempos;marcasReales(lista[n],b,hash(cfg.p+cfg.v+lista[n].t),base).then(x=>{if(x&&m===gen){tiempos=x;cual=-1;seguir()}}).catch(()=>{})}
    if(quiere)await a.play();if(lista[n+1])audioDe(lista[n+1].t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
  const irA=(seg,auto)=>{let n=0;while(n<dur.length-1&&seg>=dur[n]){seg-=dur[n];n++}
   if(n===i&&listo){acabo=false;a.currentTime=Math.min(seg,a.duration-.1);if(auto)a.play();pintar()}else poner(n,seg,auto)};
@@ -139,7 +156,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  ver=m=>{if(vivo)$('#car').textContent=/^✓/.test(m)?'✓ Audio guardado':m};if(corriendo)ver(aviso);
  rango.oninput=()=>{arrastra=true;$('#ya').textContent=mmss(+rango.value)};
  bar.onchange=e=>{if(e.target===rango){arrastra=false;if(lista.length)irA(+rango.value,quiere&&!acabo);return}const k=e.target.dataset.k,v=e.target.value;if(k==='s'){fin=v>0?Date.now()+v*6e4:0;return}
-  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{parar();cola.clear();cfg[k]=v;i=0;armar();marca()}guardar()};
+  if(k==='o'){cfg.o=+v;cual=-1;seguir()}else if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{parar();cola.clear();cfg[k]=v;i=0;armar();marca()}guardar()};
  bar.onclick=e=>{const c=e.target.dataset.a;if(!c)return;
   if(c==='x')return cerrar();
   if(c==='mas'){const m=$('.m');m.hidden=!m.hidden;return}
