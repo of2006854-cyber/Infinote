@@ -13,16 +13,23 @@ function wav(u){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob
  const h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
  w(0,'RIFF');h.setUint32(4,36+u.length,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,u.length,true);
  return new Blob([h,u],{type:'audio/wav'})}
-async function post(url,body,head){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...head},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
+async function post(url,body,head){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...head},body:JSON.stringify(body),signal:AbortSignal.timeout?AbortSignal.timeout(150000):undefined});const j=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(r.status===429?'Límite de Google: '+((j.error&&j.error.message)||'').slice(0,220):'Google '+r.status+': '+((j.error&&j.error.message)||''));e.status=r.status;throw e}return j}
 const lleno={};
 const pedir=texto=>con(texto,cfg.p);
 /* Piper: voz dentro del teléfono, gratis y sin cupo; el modelo se descarga una sola vez */
 const PIPER={Kore:'es_MX-claude-high',Aoede:'es_MX-claude-high',Charon:'es_MX-ald-medium',Puck:'es_ES-davefx-medium'};
-let lib=null,fila=Promise.resolve();
-function piper(texto){const voz=PIPER[cfg.v]||PIPER.Kore,r=fila.then(async()=>{try{lib=lib||await import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm');
-  return await lib.predict({text:texto,voiceId:voz},x=>{if(x.total&&x.loaded<x.total)ver('Descargando voz Piper: '+Math.round(x.loaded*100/x.total)+'%')})}
-  catch(e){throw new Error('Piper: '+((e&&e.message)||e))}});fila=r.catch(()=>{});return r}
+/* trabaja en otro hilo para que la pantalla no se congele; si deja de responder, se reinicia */
+const PURL='https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm';
+let obr=null,lib=null,sinHilo=false,fila=Promise.resolve();
+const hilo=()=>new Worker(URL.createObjectURL(new Blob(["let m;onmessage=async e=>{try{m=m||await import('"+PURL+"');const b=await m.predict(e.data,x=>postMessage({x:{loaded:x.loaded,total:x.total}}));postMessage({b})}catch(r){postMessage({err:String(r&&r.message||r)})}}"],{type:'text/javascript'})),{type:'module'});
+const avisoBaja=x=>{if(x.total&&x.loaded<x.total)ver('Descargando voz: '+Math.round(x.loaded*100/x.total)+'%')};
+const enHilo=d=>new Promise((ok,no)=>{let w,reloj;const romper=m=>{clearTimeout(reloj);if(obr){obr.terminate();obr=null}no(new Error(m))},vigilar=()=>{clearTimeout(reloj);reloj=setTimeout(()=>romper('no respondió, toca ▶ de nuevo'),120000)};
+ try{w=obr=obr||hilo()}catch(e){return no(e)}
+ w.onmessage=e=>{const r=e.data;if(r.x){vigilar();avisoBaja(r.x)}else if(r.err)romper(r.err);else{clearTimeout(reloj);ok(r.b)}};w.onerror=e=>romper(e.message||'falló el hilo');vigilar();w.postMessage(d)});
+function piper(texto){const d={text:texto,voiceId:PIPER[cfg.v]||PIPER.Kore},r=fila.then(async()=>{try{
+  if(!sinHilo&&window.Worker)try{return await enHilo(d)}catch(e){if(/respondió/.test(e.message))throw e;sinHilo=true}
+  lib=lib||await import(PURL);return await lib.predict(d,avisoBaja)}catch(e){throw new Error('Piper: '+((e&&e.message)||e))}});fila=r.catch(()=>{});return r}
 async function con(texto,p){if(p==='piper')return piper(texto);const k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca ⚙.');
  let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   if(lleno[mod]>Date.now())continue;
@@ -54,7 +61,7 @@ async function correr(){if(corriendo)return;corriendo=true;let saltados=0,parar=
     else if(cola.has(x)){if(e.status===429){pausa=Date.now()+65000;decir('Sin cupo por ahora ('+(total-cola.size)+' de '+total+'). Sigo sola.')}
      else if(n>=5){cola.delete(x);saltados++}else{cola.set(x,n+1);await espera(3000)}}}
    activos.delete(x)}}
- await Promise.all([obrero(),obrero(),obrero()]);
+ await Promise.all(cfg.p==='piper'?[obrero()]:[obrero(),obrero()]);
  if(total&&!parar)decir(saltados?'Terminó, pero '+saltados+' parte(s) fallaron. Toca Guardar audio para reintentar.':'✓ Nota completa: se escucha sin internet');corriendo=false;if(cola.size)correr()}
 function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorAll('p,li,h1,h2,h3,h4,h5,tr,pre,blockquote');(h.length?[...h].filter(x=>!x.querySelector('p,li,tr')):[e]).forEach(x=>hojas.push(x))});
  const out=[];let c=null;for(const el of hojas){let t=el.textContent.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]|\[\d+(?:[,–-]\s*\d+)*\]|https?:\/\/\S+|www\.\S+/g,'').replace(/\s+/g,' ').trim();if(!t||/^(fuente( original)?s?\s*:|disponible en|recuperado de|referencias?\.?$|bibliograf[ií]a\.?$)/i.test(t))continue;if(!/[.!?:;,]$/.test(t))t+='.';
@@ -67,15 +74,15 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  bar.className='lzv';
  const sel=(k,o)=>'<select data-k="'+k+'">'+o.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
  bar.innerHTML='<style>.lzv{position:sticky;bottom:8px;z-index:5;background:#11212DF2;color:#fff;border:1px solid #253745;border-radius:22px;padding:6px 8px;box-shadow:0 6px 20px #0007}'+
- '.lzv .f{display:flex;align-items:center;gap:4px}.lzv button{all:unset;box-sizing:border-box;cursor:pointer;width:40px;height:40px;border-radius:20px;text-align:center;font-size:15px;flex:none}.lzv button:active{background:#ffffff22}'+
- '.lzv [data-a=play]{width:46px;height:46px;border-radius:23px;background:#CCD0CF;color:#06141B;font-size:19px}.lzv .i{flex:1;min-width:0;padding:0 4px}.lzv small{display:block;font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lzv #car{opacity:.65}'+
- '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 2px 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%;height:36px;margin:0;padding:0 8px;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
+ '.lzv .f{display:flex;align-items:center;justify-content:space-between;gap:6px}.lzv .f button{all:unset!important;box-sizing:border-box!important;display:block!important;cursor:pointer;width:44px!important;height:44px!important;min-width:0!important;line-height:44px!important;border-radius:22px!important;text-align:center!important;font-size:15px!important;flex:none}.lzv .f button:active{background:#ffffff22!important}'+
+ '.lzv .f [data-a=play]{width:52px!important;height:52px!important;line-height:52px!important;border-radius:26px!important;background:#CCD0CF!important;color:#06141B!important;font-size:20px!important}.lzv .i{padding:0 6px 4px;text-align:center}.lzv small{display:block;font-size:11px;line-height:1.3}.lzv #car{opacity:.65}'+
+ '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 2px 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%!important;min-width:0!important;height:36px!important;margin:0!important;padding:0 8px!important;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
  '<div class="m" hidden>'+sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'Temporizador: no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
  '<button data-a="todo">Guardar audio</button><button data-a="clave">Clave de Gemini</button></div>'+
- '<div class="f"><button data-a="play" aria-label="Reproducir">▶\uFE0E</button><button data-a="atras" aria-label="Retroceder 10 segundos">−10</button><button data-a="adel" aria-label="Adelantar 10 segundos">+10</button><div class="i"><small></small><small id="car"></small></div><button data-a="mas" aria-label="Opciones">⚙\uFE0E</button><button data-a="x" aria-label="Cerrar">✕</button></div>';
+ '<div class="i"><small></small><small id="car"></small></div><div class="f"><button data-a="play" aria-label="Reproducir">▶\uFE0E</button><button data-a="atras" aria-label="Retroceder 10 segundos">−10</button><button data-a="adel" aria-label="Adelantar 10 segundos">+10</button><button data-a="mas" aria-label="Opciones">⚙\uFE0E</button><button data-a="x" aria-label="Cerrar">✕</button></div>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
- const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:700)};armar();
+ const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:400)};armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;info('Continúa donde quedaste')}
  const marca=()=>{lista.forEach(x=>x.els.forEach(e=>e.style.background=''));if(a.src&&lista[i])lista[i].els.forEach(e=>e.style.background='rgba(233,170,0,.22)')};
  const recordar=()=>{if(a.src){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
@@ -83,7 +90,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);a.src=url;
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'))});if(m!==gen)return;
    a.currentTime=t<0?Math.max(0,a.duration+t):Math.min(t,a.duration);a.playbackRate=+cfg.r;marca();lista[n].els[0].scrollIntoView({block:'center',behavior:'smooth'});info((n+1)+' de '+lista.length);
-   if(auto)await a.play();todo()}catch(e){if(m===gen)info(e.message)}}
+   if(auto)await a.play();todo()}catch(e){if(m!==gen)return;info(e.message);if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
  const todo=()=>encolar(lista);ver=m=>{if(vivo)$('#car').textContent=m};if(corriendo)ver(aviso);
  a.onplay=()=>bp.textContent='⏸\uFE0E';a.onpause=()=>{bp.textContent='▶\uFE0E';recordar()};
  a.ontimeupdate=()=>{if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;a.pause()}};
