@@ -69,44 +69,60 @@ function trozos(els,max){const hojas=[];els.forEach(e=>{const h=e.querySelectorA
   for(const s of partes){if(!c||c.t.length+s.length>max||(/^H[1-5]$/.test(el.tagName)&&c.t.length>max*.6))out.push(c={els:[el],t:s.trim()});else{c.t+='\n'+s.trim();c.els.push(el)}}}
  return out}
 let cerrarAct=null;
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
- const a=new Audio(),bar=document.createElement('div');let lista=[],i=0,gen=0,url='',fin=0,vivo=true;
+ const a=new Audio(),bar=document.createElement('div');let lista=[],dur=[],i=0,gen=0,url='',fin=0,vivo=true,acabo=false,listo=false,arrastra=false,quiere=false;
  bar.className='lzv';
  const sel=(k,o)=>'<select data-k="'+k+'">'+o.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
- bar.innerHTML='<style>.lzv{position:sticky;bottom:8px;z-index:5;background:#11212DF2;color:#fff;border:1px solid #253745;border-radius:22px;padding:6px 8px;box-shadow:0 6px 20px #0007}'+
- '.lzv .f{display:flex;align-items:center;justify-content:space-between;gap:6px}.lzv .f button{all:unset!important;box-sizing:border-box!important;display:block!important;cursor:pointer;width:44px!important;height:44px!important;min-width:0!important;line-height:44px!important;border-radius:22px!important;text-align:center!important;font-size:15px!important;flex:none}.lzv .f button:active{background:#ffffff22!important}'+
- '.lzv .f [data-a=play]{width:52px!important;height:52px!important;line-height:52px!important;border-radius:26px!important;background:#CCD0CF!important;color:#06141B!important;font-size:20px!important}.lzv .i{padding:0 6px 4px;text-align:center}.lzv small{display:block;font-size:11px;line-height:1.3}.lzv #car{opacity:.65}'+
- '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px 2px 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%!important;min-width:0!important;height:36px!important;margin:0!important;padding:0 8px!important;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
+ const bt=(c,n,x)=>'<button data-a="'+c+'" aria-label="'+n+'" title="'+n+'">'+x+'</button>';
+ const ic=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="pointer-events:none;vertical-align:middle"><path d="'+d+'"/></svg>';
+ const PLAY=ic('M8 5v14l11-7z'),PAUSA=ic('M6 5h4v14H6zM14 5h4v14h-4z');
+ bar.innerHTML='<style>.lzv{position:fixed;left:0;right:0;bottom:0;z-index:50;background:#11212D;color:#fff;border-top:1px solid #253745;border-radius:18px 18px 0 0;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));max-width:640px;margin:0 auto}'+
+ '.lzv .t{display:flex;align-items:center;gap:8px;font-size:11px;font-variant-numeric:tabular-nums}.lzv input{flex:1;min-width:0;margin:0!important;height:22px;accent-color:#CCD0CF}'+
+ '.lzv .f{display:flex;align-items:center;justify-content:space-between}.lzv .f button{all:unset!important;box-sizing:border-box!important;cursor:pointer;width:44px!important;height:44px!important;border-radius:22px!important;text-align:center!important;line-height:44px!important;font-size:13px!important;font-weight:600!important}.lzv .f button:active{background:#ffffff22!important}'+
+ '.lzv .f [data-a=play]{width:52px!important;height:52px!important;line-height:50px!important;border-radius:26px!important;background:#CCD0CF!important;color:#06141B!important}.lzv small{display:block;font-size:11px;line-height:1.3;text-align:center;opacity:.75}.lzv small:empty{display:none}'+
+ '.lzv .m{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 0 8px}.lzv .m[hidden]{display:none}.lzv select,.lzv .m button{all:revert;width:100%!important;min-width:0!important;height:36px!important;margin:0!important;padding:0 8px!important;font-size:13px;background:#253745;color:#fff;border:0;border-radius:10px}</style>'+
  '<div class="m" hidden>'+sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'Temporizador: no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
  '<button data-a="todo">Guardar audio</button><button data-a="clave">Clave de Gemini</button></div>'+
- '<div class="i"><small></small><small id="car"></small></div><div class="f"><button data-a="play" aria-label="Reproducir">▶\uFE0E</button><button data-a="atras" aria-label="Retroceder 10 segundos">−10</button><button data-a="adel" aria-label="Adelantar 10 segundos">+10</button><button data-a="mas" aria-label="Opciones">⚙\uFE0E</button><button data-a="x" aria-label="Cerrar">✕</button></div>';
- root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
+ '<small></small><small id="car"></small><div class="t"><span id="ya">0:00</span><input type="range" min="0" value="0" step="1" aria-label="Posición"><span id="tot">0:00</span></div>'+
+ '<div class="f">'+bt('inicio','Volver al inicio',ic('M6 5h2v14H6zM19 5v14l-10-7z'))+bt('atras','Retroceder 10 segundos','−10')+bt('play','Reproducir o pausar',PLAY)+bt('adel','Adelantar 10 segundos','+10')+bt('mas','Opciones','⚙\uFE0E')+bt('x','Cerrar','✕')+'</div>';
+ root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]'),rango=$('input');
+ const antes=root.style.paddingBottom;root.style.paddingBottom='170px';
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
- const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:400)};armar();
- const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;info('Continúa donde quedaste')}
+ const suma=n=>dur.slice(0,n).reduce((s,x)=>s+x,0);
+ const pintar=()=>{const ya=suma(i)+(a.src&&listo?a.currentTime:0),tot=suma(dur.length);rango.max=Math.round(tot);if(!arrastra){rango.value=Math.round(ya);$('#ya').textContent=mmss(ya)}$('#tot').textContent=mmss(tot)};
+ /* una sola línea de tiempo: duración real de lo guardado, estimada en lo que falta */
+ async function armar(){const l=lista=trozos(els,cfg.p==='gem'?3500:400);dur=l.map(x=>x.t.length/15);pintar();
+  for(let n=0;n<l.length&&FS()&&l===lista;n++)try{const s=await FS().stat(arch(hash(cfg.p+cfg.v+l[n].t)));dur[n]=(s.size-44)/(cfg.p==='piper'?44100:48000)}catch(e){}if(l===lista)pintar()}
+ await armar();
+ const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;pintar()}
  const marca=()=>{lista.forEach(x=>x.els.forEach(e=>e.style.background=''));if(a.src&&lista[i])lista[i].els.forEach(e=>e.style.background='rgba(233,170,0,.22)')};
- const recordar=()=>{if(a.src){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
- async function poner(n,t,auto){const m=++gen;a.pause();i=n;info('Preparando '+(n+1)+' de '+lista.length+'…');
-  try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);a.src=url;
-   await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'))});if(m!==gen)return;
-   a.currentTime=t<0?Math.max(0,a.duration+t):Math.min(t,a.duration);a.playbackRate=+cfg.r;marca();lista[n].els[0].scrollIntoView({block:'center',behavior:'smooth'});info((n+1)+' de '+lista.length);
-   if(auto)await a.play();todo()}catch(e){if(m!==gen)return;info(e.message);if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
- const todo=()=>encolar(lista);ver=m=>{if(vivo)$('#car').textContent=m};if(corriendo)ver(aviso);
- a.onplay=()=>bp.textContent='⏸\uFE0E';a.onpause=()=>{bp.textContent='▶\uFE0E';recordar()};
- a.ontimeupdate=()=>{if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;a.pause()}};
- a.onended=()=>{if(lista[i+1])poner(i+1,0,true);else{delete cfg.pos[id];guardar();info('Fin de la nota')}};
- const cerrar=()=>{if(!vivo)return;a.pause();recordar();vivo=false;gen++;lista.forEach(x=>x.els.forEach(e=>e.style.background=''));bar.remove();obs.disconnect();if(url)URL.revokeObjectURL(url);cerrarAct=null};
- const obs=new MutationObserver(()=>{if(!bar.isConnected||root.hidden)cerrar()});obs.observe(root,{childList:true,attributes:true});cerrarAct=cerrar;
- bar.onchange=e=>{const k=e.target.dataset.k,v=e.target.value;if(k==='s'){fin=v>0?Date.now()+v*6e4:0;return}
-  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cola.clear();cfg[k]=v;a.removeAttribute('src');bp.textContent='▶\uFE0E';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
- bar.onclick=async e=>{const c=e.target.dataset.a;if(!c)return;
+ const recordar=()=>{if(listo&&!acabo){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
+ const parar=()=>{gen++;quiere=false;listo=false;a.pause();a.removeAttribute('src');bp.innerHTML=PLAY};
+ async function poner(n,t,auto){const m=++gen;listo=false;acabo=false;quiere=auto;a.pause();i=n;pintar();info('Preparando…');
+  try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
+   await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'));a.src=url});if(m!==gen)return;
+   if(isFinite(a.duration))dur[n]=a.duration;a.currentTime=Math.max(0,Math.min(t<0?a.duration+t:t,a.duration-.1));a.playbackRate=+cfg.r;listo=true;info('');marca();pintar();lista[n].els[0].scrollIntoView({block:'center',behavior:'smooth'});
+   if(quiere)await a.play();if(lista[n+1])audioDe(lista[n+1].t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
+ const irA=(seg,auto)=>{let n=0;while(n<dur.length-1&&seg>=dur[n]){seg-=dur[n];n++}
+  if(n===i&&listo){acabo=false;a.currentTime=Math.min(seg,a.duration-.1);if(auto)a.play();pintar()}else poner(n,seg,auto)};
+ a.onplay=()=>bp.innerHTML=PAUSA;a.onpause=()=>{bp.innerHTML=PLAY;recordar()};
+ a.ontimeupdate=()=>{pintar();if(fin&&Date.now()>fin){fin=0;$('[data-k=s]').value=0;quiere=false;a.pause()}};
+ a.onended=()=>{if(lista[i+1])poner(i+1,0,true);else{acabo=true;delete cfg.pos[id];guardar();bp.innerHTML=PLAY;info('Fin de la nota')}};
+ const cerrar=()=>{if(!vivo)return;recordar();vivo=false;parar();lista.forEach(x=>x.els.forEach(e=>e.style.background=''));root.style.paddingBottom=antes;bar.remove();obs.disconnect();if(url)URL.revokeObjectURL(url);cerrarAct=null};
+ const obs=new MutationObserver(()=>{if(!bar.isConnected||root.hidden||!lista[0]?.els[0].isConnected)cerrar()});obs.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});cerrarAct=cerrar;
+ ver=m=>{if(vivo)$('#car').textContent=/^✓/.test(m)?'✓ Audio guardado':m};if(corriendo)ver(aviso);
+ rango.oninput=()=>{arrastra=true;$('#ya').textContent=mmss(+rango.value)};
+ bar.onchange=e=>{if(e.target===rango){arrastra=false;if(lista.length)irA(+rango.value,quiere&&!acabo);return}const k=e.target.dataset.k,v=e.target.value;if(k==='s'){fin=v>0?Date.now()+v*6e4:0;return}
+  if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{parar();cola.clear();cfg[k]=v;i=0;armar();marca()}guardar()};
+ bar.onclick=e=>{const c=e.target.dataset.a;if(!c)return;
   if(c==='x')return cerrar();
   if(c==='mas'){const m=$('.m');m.hidden=!m.hidden;return}
-  if(c==='clave'){if(cfg.p==='piper')return info('Piper no necesita clave');const k=prompt('Pega tu clave de '+'Gemini (AI Studio)'+':',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
+  if(c==='clave'){if(cfg.p==='piper')return info('Piper no necesita clave');const k=prompt('Pega tu clave de Gemini (AI Studio):',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
   if(!lista.length)return info('La nota no tiene texto');
-  if(c==='play'){if(!a.src)return poner(i,(cfg.pos[id]&&cfg.pos[id].i===i&&cfg.pos[id].t)||0,true);return a.paused?a.play():a.pause()}
-  if(c==='todo')return todo();
-  if(!a.src)return;const s=c==='adel'?10:-10,t=a.currentTime+s;
-  if(t>a.duration&&lista[i+1])poner(i+1,0,!a.paused);else if(t<0&&i>0)poner(i-1,t,!a.paused);else a.currentTime=Math.max(0,Math.min(t,a.duration))};
+  if(c==='todo')return encolar(lista);
+  if(c==='inicio')return irA(0,true);
+  if(c==='play'){if(acabo)return irA(0,true);if(listo){quiere=a.paused;return a.paused?a.play():a.pause()}const p=cfg.pos[id];return poner(i,p&&p.i===i&&p.t||0,true)}
+  const ya=suma(i)+(listo?a.currentTime:0);irA(Math.max(0,Math.min(ya+(c==='adel'?10:-10),suma(dur.length)-1)),quiere)};
 }
 return{abrir}})();
