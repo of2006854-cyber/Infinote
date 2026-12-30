@@ -68,13 +68,13 @@ function bloques(els){const out=[];for(const el of els){const w=document.createT
   while((n=w.nextNode())){let p=n.parentElement;if(p.closest('script,style,button,select,textarea,[hidden],.lzv')||!p.getClientRects().length)continue;
    while(p!==el&&getComputedStyle(p).display.startsWith('inline'))p=p.parentElement;
    if(!act||act.el!==p)out.push(act={el:p,raw:'',m:[]});for(let i=0;i<n.data.length;i++){act.raw+=n.data[i];act.m.push([n,i])}}}return out}
-function trozos(els,max){const out=[];let c=null;for(const bq of bloques(els)){
+function trozos(els,max,porFrase){const out=[];let c=null;for(const bq of bloques(els)){
   const quita=new Uint8Array(bq.raw.length);for(const x of bq.raw.matchAll(/[⁰¹²³⁴⁵⁶⁷⁸⁹]|\[\d+(?:[,–-]\s*\d+)*\]|https?:\/\/\S+|www\.\S+/g))quita.fill(1,x.index,x.index+x[0].length);
   let s='',m=[];for(let i=0;i<bq.raw.length;i++){if(quita[i])continue;const ch=bq.raw[i];if(/\s/.test(ch)){if(s&&!s.endsWith(' ')){s+=' ';m.push(bq.m[i])}}else{s+=ch;m.push(bq.m[i])}}
   s=s.trimEnd();m.length=s.length;if(!s||/^(fuente( original)?s?\s*:|disponible en|recuperado de|referencias?\.?$|bibliograf[ií]a\.?$)/i.test(s))continue;
   if(!/[.!?:;,]$/.test(s))s+='.';
-  for(const f of s.matchAll(/[\s\S]+?(?:[.!?;:]+(?=\s|$)|$)\s*/g))for(let j=0;j<f[0].length;j+=max){const tx=f[0].slice(j,j+max).trimEnd();if(!tx)continue;const ini=f.index+j;
-   const titulo=/^H[1-5]$/.test(bq.el.tagName)&&j===0&&ini===0;if(!c||c.t.length+tx.length+1>max||(titulo&&c.t.length>max*.6))out.push(c={els:[],t:'',fr:[]});else c.t+=c.ult===bq.el?' ':'\n';
+  for(const f of s.matchAll(/(?:^\d{1,2}[.)]\s+)?[\s\S]+?(?:[.!?;:]+(?=\s|$)|$)\s*/g))for(let j=0;j<f[0].length;j+=max){let tx=f[0].slice(j,j+max).trimEnd();if(!tx)continue;const ini=f.index+j;
+   const titulo=/^H[1-5]$/.test(bq.el.tagName)&&j===0&&ini===0;if(!c||porFrase||c.t.length+tx.length+1>max||(titulo&&c.t.length>max*.6))out.push(c={els:[],t:'',fr:[]});else c.t+=c.ult===bq.el?' ':'\n';
    c.fr.push({a:c.t.length,tx,m:m.slice(ini,ini+tx.length)});c.t+=tx;c.ult=bq.el;if(!c.els.includes(bq.el))c.els.push(bq.el)}}
  return out}
 /* ajusta el comienzo de cada frase a las pausas reales de la voz */
@@ -82,21 +82,17 @@ async function alinear(parte,blob){const buf=await blob.arrayBuffer(),rate=new D
  for(let i=0;i+paso<=pcm.length;i+=paso){let s=0;for(let j=i;j<i+paso;j+=4)s+=Math.abs(pcm[j]);e.push(s/(paso/4))}
  const um=e.reduce((x,y)=>x+y,0)/(e.length||1)*.12,pausas=[],huecos=[];let ini=-1,voz0=0,voz1=e.length;
  for(let i=0;i<=e.length;i++){const callado=i<e.length&&e[i]<um;if(callado){if(ini<0)ini=i}else if(ini>=0){if(ini===0)voz0=i*.02;else if(i===e.length)voz1=ini;else{if(i-ini>=6)huecos.push([ini*.02,i*.02]);if(i-ini>=9)pausas.push(i*.02)}ini=-1}}
- const fin=voz1*.02,peso=parte.fr.map(f=>f.tx.length+(/[.!?]$/.test(f.tx)?8:3)),total=peso.reduce((x,y)=>x+y,0),t=[voz0];let ac=0,desfase=0;
- for(let k=1;k<peso.length;k++){ac+=peso[k-1];const est=voz0+(fin-voz0)*ac/total+desfase;let mejor=null;for(const q of pausas)if(q>t[k-1]+.3&&Math.abs(q-est)<2.5&&(mejor===null||Math.abs(q-est)<Math.abs(mejor-est)))mejor=q;
-  if(mejor!==null)desfase+=(mejor-est)*.7;t.push(Math.max(t[k-1]+.1,mejor===null?est:mejor))}
- t.push(Math.max(fin,t[t.length-1]+.1));return{t,huecos,pausas,fin:t[t.length-1]}}
-/* Gemini escucha el audio y dice en qué segundo empieza cada frase; se guarda junto al audio */
-async function marcasReales(parte,blob,key,base){const k=cfg.keys.gem,doc={path:'voz-audio/'+key+'.json',directory:'DATA',encoding:'utf8'},n=parte.fr.length;let r=null;
- if(FS())try{r=JSON.parse((await FS().readFile(doc)).data)}catch(e){}
- if(!r&&k&&n>1){const pcm=new Int16Array(await blob.arrayBuffer(),44),chico=new Int16Array(Math.floor(pcm.length/3));for(let i=0;i<chico.length;i++)chico[i]=(pcm[i*3]+pcm[i*3+1]+pcm[i*3+2])/3;
-  const data=await aB64(wav(new Uint8Array(chico.buffer),8000)),text='El audio lee en orden estas '+n+' frases. Escúchalo y devuelve SOLO un array JSON de '+n+' números: el segundo exacto, con decimales, en que se empieza a oír cada frase.\n'+parte.fr.map((f,i)=>(i+1)+'. '+f.tx).join('\n');
-  for(const mod of ['gemini-3.8-flash','gemini-3.5-flash-lite'])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{inlineData:{mimeType:'audio/wav',data}},{text}]}],generationConfig:{responseMimeType:'application/json',temperature:0}},{'x-goog-api-key':k});
-    r=JSON.parse(j.candidates[0].content.parts.map(x=>x.text||'').join(''));break}catch(e){r=null}
-  if(r&&FS())FS().writeFile({...doc,data:JSON.stringify(r),recursive:true}).catch(()=>{})}
- if(!Array.isArray(r)||r.length!==n||r.some((x,i)=>typeof x!=='number'||x<0||x>base.fin+1.5||(i&&x<r[i-1])))return null;
- const s=r.map(x=>{let m=x;for(const q of base.pausas)if(Math.abs(q-x)<.9&&(m===x||Math.abs(q-x)<Math.abs(m-x)))m=q;return m});
- for(let i=1;i<n;i++)if(s[i]<=s[i-1])s[i]=s[i-1]+.1;return{...base,t:[...s,Math.max(base.fin,s[n-1]+.1)]}}
+ const fin=voz1*.02,t=encajar(parte.fr.map(f=>f.tx),huecos,voz0,fin);return{t,huecos,fin:t[t.length-1]}}
+/* reparte las frases en las pausas reales, mirando toda la parte a la vez (no acumula retraso) */
+function encajar(frases,huecos,ini,fin){const n=frases.length,peso=frases.map(x=>(x.match(/[aeiouáéíóúü]+/gi)||[]).length+(x.match(/\d/g)||[]).length*2.2+2);
+ const voz=h=>{let v=h-ini;for(const [a,b] of huecos)v-=Math.max(0,Math.min(b,h)-Math.max(a,ini));return v},total=peso.reduce((a,b)=>a+b,0),ritmo=voz(fin)/total;
+ const c=huecos.filter(([a,b])=>b-a>=.14&&b>ini+.2&&b<fin-.2).map(([a,b])=>({t:b,v:voz(b),l:b-a})),m=c.length;
+ if(n>1&&m>=n-1){const costo=(k,d,l)=>{const e=peso[k]*ritmo;return(d-e)*(d-e)/(e*.25+.3)-Math.min(l,.9)*4};
+  let ant=c.map(x=>costo(0,x.v,x.l));const de=[];
+  for(let k=1;k<n-1;k++){const act=new Array(m).fill(Infinity),p=new Array(m).fill(-1);for(let j=k;j<m;j++)for(let i=j-1;i>=k-1;i--){const d=c[j].v-c[i].v;if(d>peso[k]*ritmo*4+6)break;const x=ant[i]+costo(k,d,c[j].l);if(x<act[j]){act[j]=x;p[j]=i}}ant=act;de.push(p)}
+  let mejor=-1,v=Infinity;for(let j=n-2;j<m;j++){const x=ant[j]+costo(n-1,voz(fin)-c[j].v,0);if(x<v){v=x;mejor=j}}
+  if(mejor>=0){const out=[];for(let k=n-2,j=mejor;k>=0;k--){out[k]=c[j].t;if(k)j=de[k-1][j]}return[ini,...out,fin]}}
+ const out=[ini];let ac=0;for(let k=1;k<n;k++){ac+=peso[k-1];out.push(ini+(fin-ini)*ac/total)}out.push(fin);return out}
 /* palabra actual: descuenta los silencios y da más tiempo a las palabras largas y a las cifras */
 function letraEn(f,ini,fin,s,huecos){const voz=h=>{let v=Math.max(0,h-ini);for(const [a,b] of huecos)v-=Math.max(0,Math.min(b,h)-Math.max(a,ini));return v};
  const frac=Math.min(.999,Math.max(0,voz(s)/(voz(fin)||1))),w=[...f.tx.matchAll(/\S+/g)],peso=w.map(x=>Math.max(1,(x[0].match(/[aeiouáéíóúü]+/gi)||[]).length+(x[0].match(/\d/g)||[]).length*2.2+(/[,;:.]$/.test(x[0])?.6:0)));
@@ -127,7 +123,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  const suma=n=>dur.slice(0,n).reduce((s,x)=>s+x,0);
  const pintar=()=>{const ya=suma(i)+(a.src&&listo?a.currentTime:0),tot=suma(dur.length);rango.max=Math.round(tot);if(!arrastra){rango.value=Math.round(ya);$('#ya').textContent=mmss(ya)}$('#tot').textContent=mmss(tot)};
  /* una sola línea de tiempo: duración real de lo guardado, estimada en lo que falta */
- async function armar(){const l=lista=trozos(els,cfg.p==='gem'?3500:400);dur=l.map(x=>x.t.length/15);pintar();
+ async function armar(){const l=lista=trozos(els,cfg.p==='gem'?3500:400,cfg.p==='piper');dur=l.map(x=>x.t.length/15);pintar();
   for(let n=0;n<l.length&&FS()&&l===lista;n++)try{const s=await FS().stat(arch(hash(cfg.p+cfg.v+l[n].t)));dur[n]=(s.size-44)/(cfg.p==='piper'?44100:48000)}catch(e){}if(l===lista)pintar()}
  await armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;pintar()}
@@ -144,8 +140,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'));a.src=url});if(m!==gen)return;
    if(isFinite(a.duration))dur[n]=a.duration;a.currentTime=Math.max(0,Math.min(t<0?a.duration+t:t,a.duration-.1));a.playbackRate=+cfg.r;marca();tiempos=await alinear(lista[n],b).catch(()=>null);if(m!==gen)return;listo=true;info('');pintar();seguir();
-   if(tiempos&&cfg.p==='gem'){const base=tiempos;marcasReales(lista[n],b,hash(cfg.p+cfg.v+lista[n].t),base).then(x=>{if(x&&m===gen){tiempos=x;cual=-1;seguir()}}).catch(()=>{})}
-   if(quiere)await a.play();if(lista[n+1])audioDe(lista[n+1].t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
+   if(quiere)await a.play();for(const x of lista.slice(n+1,n+(cfg.p==='piper'?4:2)))audioDe(x.t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
  const irA=(seg,auto)=>{let n=0;while(n<dur.length-1&&seg>=dur[n]){seg-=dur[n];n++}
   if(n===i&&listo){acabo=false;a.currentTime=Math.min(seg,a.duration-.1);if(auto)a.play();pintar()}else poner(n,seg,auto)};
  a.onplay=()=>{bp.innerHTML=PAUSA;if(!raf)bucle()};a.onseeked=seguir;a.onpause=()=>{bp.innerHTML=PLAY;recordar()};
