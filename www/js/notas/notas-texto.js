@@ -46,6 +46,12 @@ window.LZNOTAS=(()=>{
     purgada (borrada para siempre: queda una marca vacía para que Drive no la vuelva a traer). */
  let vista='notas',busca='',orden='nuevas',sel=null;
  try{orden=localStorage.getItem('lienzo-notas-orden')||'nuevas'}catch(e){}
+ const SVG={atras:'M19 12H5M11 6l-6 6 6 6',mas:'M12 5h.01M12 12h.01M12 19h.01',nueva:'M12 5v14M5 12h14',importar:'M12 3v12M7 10l5 5 5-5M5 21h14',buscar:'M11 3.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM20.5 20.5l-4.2-4.2',
+  papelera:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',estrella:'M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8L3.5 9.7l5.9-.9z',lapiz:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',nombre:'M5 7V5h14v2M12 5v14M9 19h6',
+  copia:'M9 9h11v11H9zM15 5V4H4v11h1',compartir:'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 10.5l6.8-4M8.6 13.5l6.8 4',archivo:'M6 3h8l5 5v13H6zM14 3v5h5',
+  elegir:'M4 4h16v16H4zM8 12l3 3 5-6',restaurar:'M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4',si:'M5 12.5l4.5 4.5L19 7',nota:'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3'};
+ const svg=k=>'<svg class="nt-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="'+SVG[k]+'"/></svg>';
+ const conIcono=(b,k,t)=>{b.innerHTML=svg(k);if(t)b.append(mk('span','',t));return b};
  const norm=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
  const limpio=c=>String(c||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[#*|\\>_]+/g,' ').replace(/-{2,}/g,' ').replace(/\s+/g,' ').trim();
  const mk=(tag,clase,texto)=>{const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;if(tag==='button')e.type='button';return e};
@@ -67,8 +73,8 @@ window.LZNOTAS=(()=>{
  function hoja(titulo,armar){const viejo=el.querySelector('.nt-fondo');if(viejo)viejo.remove();const av=el.querySelector('.nt-av');if(av)av.remove();
   const f=mk('div','nt-fondo'),h=mk('div','nt-hoja'),cerrar=()=>f.remove();
   h.append(mk('b','nt-tit',titulo));armar(h,cerrar);f.append(h);f.onclick=e=>{if(e.target===f)cerrar()};el.append(f)}
- const opciones=(titulo,lst)=>hoja(titulo,(h,cerrar)=>{for(const[t,fn,rojo]of lst){const b=mk('button',rojo?'op rojo':'op',t);b.onclick=()=>{cerrar();intentar(fn)};h.append(b)}
-  const c=mk('button','op','Cancelar');c.onclick=cerrar;h.append(c)});
+ const opciones=(titulo,lst)=>hoja(titulo,(h,cerrar)=>{for(const[t,fn,rojo,ic]of lst){const b=conIcono(mk('button',rojo?'op fila rojo':'op fila'),ic,t);b.onclick=()=>{cerrar();intentar(fn)};h.append(b)}
+  const c=mk('button','op cancelar','Cancelar');c.onclick=cerrar;h.append(c)});
  const confirmar=(titulo,texto,boton,fn)=>hoja(titulo,(h,cerrar)=>{h.append(mk('p','',texto));const a=mk('button','op rojo',boton),c=mk('button','op','Cancelar');a.onclick=()=>{cerrar();intentar(fn)};c.onclick=cerrar;h.append(a,c)});
  const renombrar=(n,despues)=>hoja('Cambiar nombre',(h,cerrar)=>{const i=mk('input');i.type='text';i.value=n.t;i.maxLength=120;
   const g=mk('button','op pri','Guardar'),c=mk('button','op','Cancelar');
@@ -96,10 +102,10 @@ window.LZNOTAS=(()=>{
  const mover=async ids=>{await aPapelera(ids);sel=null;await pintar();aviso(ids.length>1?ids.length+' notas en la papelera':'Nota en la papelera','Deshacer',()=>intentar(async()=>{await restaurar(ids);await pintar()}))};
  const borrarYa=(ids,titulo)=>confirmar(titulo,'No se podrá recuperar.','Borrar para siempre',async()=>{await purgar(ids);sel=null;await pintar()});
  function menuNota(n){
-  if(vista==='papelera')return opciones(n.t,[['Restaurar',async()=>{await restaurar([n.id]);await pintar();aviso('Nota restaurada')}],['Borrar para siempre',()=>borrarYa([n.id],'¿Borrar esta nota?'),1]]);
-  opciones(n.t,[[n.fav?'Quitar de favoritas':'⭐ Marcar como favorita',async()=>{await cambiar([n.id],x=>{if(x.fav)delete x.fav;else x.fav=true});await pintar()}],
-   ['Cambiar nombre',()=>renombrar(n,pintar)],['Editar',()=>editar(n)],['Duplicar',async()=>{await duplicar(n);await pintar();aviso('Nota duplicada')}],
-   ['Compartir texto',()=>compartir(n)],['Exportar archivo (.md)',()=>exportar(n)],['Seleccionar varias',()=>{sel=new Set([String(n.id)]);return pintar()}],['Mover a la papelera',()=>mover([n.id]),1]])}
+  if(vista==='papelera')return opciones(n.t,[['Restaurar',async()=>{await restaurar([n.id]);await pintar();aviso('Nota restaurada')},0,'restaurar'],['Borrar para siempre',()=>borrarYa([n.id],'¿Borrar esta nota?'),1,'papelera']]);
+  opciones(n.t,[[n.fav?'Quitar de favoritas':'Marcar como favorita',async()=>{await cambiar([n.id],x=>{if(x.fav)delete x.fav;else x.fav=true});await pintar()},0,'estrella'],
+   ['Cambiar nombre',()=>renombrar(n,pintar),0,'nombre'],['Editar',()=>editar(n),0,'lapiz'],['Duplicar',async()=>{await duplicar(n);await pintar();aviso('Nota duplicada')},0,'copia'],
+   ['Compartir texto',()=>compartir(n),0,'compartir'],['Exportar archivo (.md)',()=>exportar(n),0,'archivo'],['Seleccionar varias',()=>{sel=new Set([String(n.id)]);return pintar()},0,'elegir'],['Mover a la papelera',()=>mover([n.id]),1,'papelera']])}
  let turnoLista=0;
  async function pintar(){
   const caja=el.querySelector('#l');if(!caja)return;const turno=++turnoLista;
@@ -112,7 +118,7 @@ window.LZNOTAS=(()=>{
   const nPap=todas.filter(n=>n.del).length;
   el.querySelector('#tit').textContent=enP?'Papelera':'Notas';
   el.querySelector('#cuenta').textContent=q?a.length+' de '+base.length:base.length+(base.length===1?' nota':' notas');
-  el.querySelector('#pap').textContent=enP?'📝 Ver notas':'🗑️ Papelera'+(nPap?' ('+nPap+')':'');
+  const pap=el.querySelector('#pap');pap.hidden=enP;conIcono(pap,'papelera');pap.setAttribute('aria-label','Papelera ('+nPap+')');if(nPap)pap.append(mk('i','nt-num',String(nPap)));
   el.querySelector('#nu').hidden=el.querySelector('#imp').hidden=enP;
   el.querySelector('#vac').hidden=!enP||!nPap||!!sel;
   const bs=el.querySelector('#bsel');bs.hidden=!sel;bs.textContent='';
@@ -123,29 +129,32 @@ window.LZNOTAS=(()=>{
    else boton('A la papelera',()=>mover(ids()),1);
    boton('Cancelar',()=>{sel=null;return pintar()})}
   caja.textContent='';
-  if(!a.length){caja.append(mk('p','nt-vacio',q?'No hay resultados para «'+busca.trim()+'».':enP?'La papelera está vacía.':'Todavía no hay notas. Toca «Nueva nota» o «Importar».'));return}
-  for(const n of a){const fila=mk('div','nt-fila'),b=mk('button','it'),m=mk('button','nt-mas',sel?(sel.has(String(n.id))?'☑':'☐'):'⋮');
-   const r=limpio(n.c),f=fecha(n);
-   b.append(mk('b','',(n.fav&&!enP?'⭐ ':'')+n.t),mk('span','',r.slice(0,90)),mk('small','',f?new Date(f).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}):''));
-   const marcar=()=>{const k=String(n.id);sel.has(k)?sel.delete(k):sel.add(k);pintar()};
+  if(!a.length){const v=mk('div','nt-vacio');v.innerHTML=svg(q?'buscar':enP?'papelera':'nota');v.append(mk('p','',q?'No hay resultados para «'+busca.trim()+'».':enP?'La papelera está vacía.':'Todavía no hay notas. Toca «Nueva nota» o importa un archivo.'));caja.append(v);return}
+  for(const n of a){const k=String(n.id),marcada=!!sel&&sel.has(k),fila=mk('div',marcada?'nt-fila marcada':'nt-fila'),b=mk('button','it'),m=mk('button','nt-mas');
+   const r=limpio(n.c),f=fecha(n),titulo=mk('b'),pie=mk('small','',f?new Date(f).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}):'');
+   if(n.fav&&!enP){titulo.innerHTML=svg('estrella');titulo.classList.add('fav')}titulo.append(mk('span','',n.t));
+   b.append(titulo);if(r)b.append(mk('span','nt-res',r.slice(0,160)));b.append(pie);
+   const marcar=()=>{sel.has(k)?sel.delete(k):sel.add(k);pintar()};
    b.onclick=()=>sel?marcar():enP?menuNota(n):ver(n);
-   m.onclick=()=>sel?marcar():menuNota(n);m.setAttribute('aria-label',sel?'Seleccionar':'Opciones de la nota');
+   if(sel){m.innerHTML=marcada?svg('si'):'';m.classList.add('nt-marca')}else conIcono(m,'mas');
+   m.onclick=()=>sel?marcar():menuNota(n);m.setAttribute('aria-label',sel?'Seleccionar':'Opciones de la nota');if(sel)m.setAttribute('aria-pressed',marcada);
    fila.append(b,m);caja.append(fila)}}
  async function lista(){
   sel=null;
-  const q=$n('<div class="ntbar"><button id="x">← Volver</button><button id="nu">+ Nueva nota</button><button id="imp">Importar</button></div>'
-   +'<h2 id="tit">Notas</h2><input type="text" id="bus" placeholder="🔍 Buscar en título y contenido" autocomplete="off">'
-   +'<div class="nt-op"><span id="cuenta"></span><select id="ord" aria-label="Ordenar"><option value="nuevas">Más recientes</option><option value="viejas">Más antiguas</option><option value="az">A → Z</option></select></div>'
-   +'<div id="bsel" class="nt-sel" hidden></div><div id="l"></div><div class="nt-pie"><button id="pap">🗑️ Papelera</button><button id="vac" class="rojo" hidden>Vaciar papelera</button></div>');
+  const q=$n('<div class="ntbar nt-cab"><button id="x" class="nt-ib" aria-label="Volver">'+svg('atras')+'</button><div class="nt-h"><h2 id="tit">Notas</h2><span id="cuenta"></span></div>'
+   +'<button id="imp" class="nt-ib" aria-label="Importar archivo">'+svg('importar')+'</button><button id="pap" class="nt-ib" aria-label="Papelera">'+svg('papelera')+'</button></div>'
+   +'<label class="nt-bus">'+svg('buscar')+'<input type="search" id="bus" placeholder="Buscar" autocomplete="off" aria-label="Buscar en título y contenido"></label>'
+   +'<div class="nt-op"><select id="ord" aria-label="Ordenar"><option value="nuevas">Más recientes</option><option value="viejas">Más antiguas</option><option value="az">Nombre A–Z</option></select><button id="vac" class="rojo" hidden>Vaciar papelera</button></div>'
+   +'<div id="bsel" class="nt-sel" hidden></div><div id="l"></div><button id="nu" class="nt-nueva">'+svg('nueva')+'<span>Nueva nota</span></button>');
   q('#x').onclick=()=>{if(sel){sel=null;pintar();return}if(vista==='papelera'){vista='notas';lista();return}callar();el.hidden=true};
   q('#nu').onclick=()=>editar();q('#imp').onclick=importar;
   q('#bus').value=busca;q('#bus').oninput=e=>{busca=e.target.value;pintar()};
   q('#ord').value=orden;q('#ord').onchange=e=>{orden=e.target.value;try{localStorage.setItem('lienzo-notas-orden',orden)}catch(_){}pintar()};
-  q('#pap').onclick=()=>{vista=vista==='papelera'?'notas':'papelera';busca='';lista()};
+  q('#pap').onclick=()=>{vista='papelera';busca='';lista()};
   q('#vac').onclick=()=>intentar(async()=>{const ids=(await leer()).filter(n=>n.del&&!n.purgada).map(n=>n.id);borrarYa(ids,'¿Vaciar la papelera ('+ids.length+')?')});
   await pintar()}
  function editar(n){
-  const q=$n('<div class="ntbar"><button id="x">Cancelar</button><button id="g">Guardar</button></div><input type="text" id="t" placeholder="Título"><textarea id="ntx" rows="14" placeholder="Pega aquí el texto copiado"></textarea>');
+  const q=$n('<div class="ntbar nt-ed"><button id="x">Cancelar</button><button id="g">Guardar</button></div><input type="text" id="t" placeholder="Título"><textarea id="ntx" rows="14" placeholder="Pega aquí el texto copiado"></textarea>');
   if(n){q('#t').value=n.t;q('#ntx').value=n.c}
   q('#x').onclick=()=>{const salir=()=>n?ver(n):lista(),igual=q('#t').value===(n?n.t:'')&&q('#ntx').value===(n?n.c:'');
    if(igual)salir();else confirmar('¿Descartar los cambios?','Lo que escribiste no se guardará.','Descartar',salir)};
