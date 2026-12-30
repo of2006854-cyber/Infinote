@@ -8,7 +8,7 @@ let q=Promise.resolve();const guardar=()=>{if(FS())q=q.then(()=>FS().writeFile({
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('lzvoz',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function idb(mode,fn){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
 const hash=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return a.toString(36)+b.toString(36)+s.length};
-const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
+const bytes=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
 function wav(u,hz=24000){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob([u],{type:'audio/wav'});
  const h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
  w(0,'RIFF');h.setUint32(4,36+u.length,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,hz,true);h.setUint32(28,hz*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,u.length,true);
@@ -42,11 +42,18 @@ const enCurso=new Map();
 /* copia permanente: un archivo por parte en la carpeta privada de la app; nunca se borra solo */
 const arch=k=>({path:'voz-audio/'+k+'.wav',directory:'DATA'});
 const aB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
-async function leer(k){if(FS())try{return wav(bytes((await FS().readFile(arch(k))).data))}catch(e){}return null}
+/* lee el archivo directo (sin pasarlo a texto base64), que es mucho más rápido; si no se puede, usa el modo anterior */
+async function leer(k){if(!FS())return null;
+ try{const C=window.Capacitor;if(C.convertFileSrc&&FS().getUri){const r=await fetch(C.convertFileSrc((await FS().getUri(arch(k))).uri));
+   if(r.ok){const b=await r.blob();if(b.size>44&&await b.slice(0,4).text()==='RIFF')return new Blob([b],{type:'audio/wav'})}}}catch(e){}
+ try{return wav(bytes((await FS().readFile(arch(k))).data))}catch(e){}return null}
+/* últimas partes en memoria: repetir, retroceder o pasar de parte es inmediato */
+const mem=new Map(),recuerda=(k,b)=>{mem.delete(k);mem.set(k,b);while(mem.size>3)mem.delete(mem.keys().next().value);return b};
+async function guardado(k){if(mem.has(k))return true;if(FS())try{await FS().stat(arch(k));return true}catch(e){}return !!(await idb('readonly',s=>s.getKey(k)).catch(()=>null))}
 async function grabar(k,b){if(FS())try{await FS().writeFile({...arch(k),data:await aB64(b),recursive:true});return true}catch(e){decir('No se pudo guardar en el teléfono: revisa el espacio libre.')}return false}
-function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await leer(key);if(b)return b;
+function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(mem.has(key))return Promise.resolve(recuerda(key,mem.get(key)));if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await leer(key);if(b)return recuerda(key,b);
  b=await idb('readonly',s=>s.get(key)).catch(()=>null);const nuevo=!b;if(nuevo)b=await pedir(t);
- if(!await grabar(key,b)&&nuevo)await idb('readwrite',s=>s.put(b,key)).catch(()=>{});return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
+ if(!await grabar(key,b)&&nuevo)await idb('readwrite',s=>s.put(b,key)).catch(()=>{});return recuerda(key,b)})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
 const cola=new Map(),espera=ms=>new Promise(r=>setTimeout(r,ms));let corriendo=false,total=0,aviso='',ver=()=>{};
 const decir=m=>{aviso=m;ver(m)};
 const contadas=new Set();
@@ -127,6 +134,8 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   for(let n=0;n<l.length&&FS()&&l===lista;n++)try{const s=await FS().stat(arch(hash(cfg.p+cfg.v+l[n].t)));dur[n]=(s.size-44)/(cfg.p==='piper'?44100:48000)}catch(e){}if(l===lista)pintar()}
  await armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;pintar()}
+ /* si la parte que toca ya está guardada, se deja lista antes de tocar ▶ (no gasta cupo) */
+ if(lista[i]){const t=lista[i].t;guardado(hash(cfg.p+cfg.v+t)).then(si=>{if(si&&vivo)audioDe(t).catch(()=>{})})}
  const HL=window.CSS&&CSS.highlights&&window.Highlight;let tiempos=null,cual=-1,raf=0;
  const marca=()=>{if(HL){CSS.highlights.delete('lzs');CSS.highlights.delete('lzw')}lista.forEach(x=>x.els.forEach(e=>e.style.background=''));cual=-1};
  const seguir=()=>{const p=lista[i];if(!listo||!tiempos||!p)return;const s=a.currentTime+.08+(+cfg.o||0),T=tiempos.t;let k=0;while(k<p.fr.length-1&&s>=T[k+1])k++;const f=p.fr[k];
@@ -136,11 +145,14 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  const bucle=()=>{seguir();raf=vivo&&!a.paused?requestAnimationFrame(bucle):0};
  const recordar=()=>{if(listo&&!acabo){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
  const parar=()=>{gen++;quiere=false;listo=false;a.pause();a.removeAttribute('src');bp.innerHTML=PLAY};
- async function poner(n,t,auto){const m=++gen;listo=false;acabo=false;quiere=auto;a.pause();i=n;pintar();info('Preparando…');
-  try{const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
+ async function poner(n,t,auto){const m=++gen;listo=false;acabo=false;quiere=auto;a.pause();i=n;pintar();info('Abriendo…');
+  try{if(!await guardado(hash(cfg.p+cfg.v+lista[n].t))&&m===gen)info(cfg.p==='gem'?'Creando la voz con Gemini… solo la primera vez':'Creando la voz… solo la primera vez');
+   if(m!==gen)return;const b=await audioDe(lista[n].t);if(m!==gen||!vivo)return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);
    await new Promise((ok,no)=>{a.onloadedmetadata=ok;a.onerror=()=>no(new Error('No se pudo abrir el audio'));a.src=url});if(m!==gen)return;
-   if(isFinite(a.duration))dur[n]=a.duration;a.currentTime=Math.max(0,Math.min(t<0?a.duration+t:t,a.duration-.1));a.playbackRate=+cfg.r;marca();tiempos=await alinear(lista[n],b).catch(()=>null);if(m!==gen)return;listo=true;info('');pintar();seguir();
-   if(quiere)await a.play();for(const x of lista.slice(n+1,n+(cfg.p==='piper'?4:2)))audioDe(x.t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
+   if(isFinite(a.duration))dur[n]=a.duration;a.currentTime=Math.max(0,Math.min(t<0?a.duration+t:t,a.duration-.1));a.playbackRate=+cfg.r;marca();tiempos=null;listo=true;info('');pintar();
+   /* suena primero; el resaltado se calcula mientras tanto */
+   alinear(lista[n],b).then(x=>{if(m===gen){tiempos=x;seguir()}}).catch(()=>{});
+   if(quiere)await a.play();if(m!==gen)return;for(const x of lista.slice(n+1,n+(cfg.p==='piper'?4:2)))audioDe(x.t).catch(()=>{})}catch(e){if(m!==gen)return;info(e.message);bp.innerHTML=PLAY;if(e.status===429){info('Sin cupo en Gemini. Reintento en 1 minuto.');setTimeout(()=>{if(m===gen&&vivo)poner(n,t,auto)},65000)}}}
  const irA=(seg,auto)=>{let n=0;while(n<dur.length-1&&seg>=dur[n]){seg-=dur[n];n++}
   if(n===i&&listo){acabo=false;a.currentTime=Math.min(seg,a.duration-.1);if(auto)a.play();pintar()}else poner(n,seg,auto)};
  a.onplay=()=>{bp.innerHTML=PAUSA;if(!raf)bucle()};a.onseeked=seguir;a.onpause=()=>{bp.innerHTML=PLAY;recordar()};

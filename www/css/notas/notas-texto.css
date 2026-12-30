@@ -71,3 +71,19 @@
 /* editor */
 #nt .nt-ed{justify-content:space-between}#nt .nt-ed button{border:0}#nt .nt-ed #g{background:var(--acc,#252525);color:var(--acc-t,#fff);font-weight:600;padding:8px 20px}
 #nt textarea,#nt input[type=text]{background:var(--nc);border:0;border-radius:14px;padding:12px 14px}
+
+/* lectura: títulos y subtítulos con color */
+#nt{--c1:#1558b0;--c2:#0f766e;--c3:#9a4d00;--c4:#6d28d9}
+:root[data-theme="dark"] #nt{--c1:#7cb8ff;--c2:#5eead4;--c3:#fbbf6a;--c4:#c4b5fd}
+#nt .ntbar.pro+h2{font-size:25px;line-height:1.25;color:var(--c1);padding-bottom:10px!important;border-bottom:3px solid var(--c1)}
+#nt #ntc h1{font-size:22px;color:var(--c1);margin-top:30px!important}
+#nt #ntc h2{font-size:19px;color:var(--c2);padding-left:11px!important;border-left:4px solid var(--c2);margin-top:28px!important}
+#nt #ntc h3{font-size:17px;color:var(--c3)}
+#nt #ntc p{margin:10px 0;line-height:1.7}#nt #ntc li{margin:5px 0;line-height:1.6}#nt #ntc li::marker{color:var(--c2)}
+#nt #ntc p b,#nt #ntc li b{color:var(--c4)}#nt #ntc a{color:var(--c1)}
+#nt #ntc .card{background:var(--nc);border:0;border-radius:18px}#nt #ntc .card>h1,#nt #ntc .card>h2,#nt #ntc .card>h3{border:0;padding:0!important}
+#nt #ntc .gr>div>b{color:var(--c1);text-align:center}
+#nt #ntc th{background:var(--c2);color:var(--nb)}
+#nt #ntc .tl{border-color:var(--c2)}#nt #ntc .tl b{color:var(--c3)}
+/* reproductor con los colores de la app */
+#nt .lzv{background:#222!important;border-color:#3a3a3a!important}
