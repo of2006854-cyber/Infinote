@@ -1,8 +1,9 @@
-/* Voz pro para notas: Google Chirp 3 HD y Gemini TTS, con pausa, reanudar y audio guardado */
+/* Voz pro para notas: Gemini TTS y Piper, con pausa, reanudar y audio guardado */
 window.LZVOZ=(()=>{
-const FS=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem,F={path:'voz-pro.json',directory:'DATA',encoding:'utf8'},LIM=900000;
-let cfg={p:'chirp',v:'Kore',r:1,keys:{},pos:{},mes:'',n:0},leido=null;
-const cargar=()=>leido||(leido=(async()=>{try{Object.assign(cfg,JSON.parse((await FS().readFile(F)).data))}catch(e){}})());
+const FS=()=>window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem,F={path:'voz-pro.json',directory:'DATA',encoding:'utf8'};
+let cfg={p:'gem',v:'Kore',r:1,keys:{},pos:{}},leido=null;
+const cargar=()=>leido||(leido=(async()=>{try{Object.assign(cfg,JSON.parse((await FS().readFile(F)).data))}catch(e){}
+  if(cfg.p!=='piper')cfg.p='gem';delete cfg.keys.chirp;delete cfg.mes;delete cfg.n})());
 let q=Promise.resolve();const guardar=()=>{if(FS())q=q.then(()=>FS().writeFile({...F,data:JSON.stringify(cfg)})).catch(()=>{})};
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('lzvoz',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function idb(mode,fn){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('a',mode),r=fn(t.objectStore('a'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})}
@@ -15,13 +16,14 @@ function wav(u){if(String.fromCharCode(...u.slice(0,4))==='RIFF')return new Blob
 async function post(url,body,head){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...head},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));
  if(!r.ok){const e=new Error(r.status===429?'Límite de Google: '+((j.error&&j.error.message)||'').slice(0,220):'Google '+r.status+': '+((j.error&&j.error.message)||''));e.status=r.status;throw e}return j}
 const lleno={};
-/* si la voz elegida se queda sin cupo, pasa sola a la otra */
-async function pedir(texto){const a=cfg.p,b=a==='gem'?'chirp':'gem';try{return await con(texto,a)}catch(e){if(!cfg.keys[b])throw e;try{return await con(texto,b)}catch(x){throw e}}}
-async function con(texto,p){const k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca 🔑.');
- if(p==='chirp'){const m=new Date().toISOString().slice(0,7);if(cfg.mes!==m){cfg.mes=m;cfg.n=0}
-  if(cfg.n+texto.length>LIM)throw new Error('Freno de seguridad: ya generaste 900.000 caracteres este mes en este equipo.');
-  const j=await post('https://texttospeech.googleapis.com/v1/text:synthesize',{input:{text:texto},voice:{languageCode:'es-US',name:'es-US-Chirp3-HD-'+cfg.v},audioConfig:{audioEncoding:'MP3'}},{'X-Goog-Api-Key':k});
-  cfg.n+=texto.length;guardar();return new Blob([bytes(j.audioContent)],{type:'audio/mpeg'})}
+const pedir=texto=>con(texto,cfg.p);
+/* Piper: voz dentro del teléfono, gratis y sin cupo; el modelo se descarga una sola vez */
+const PIPER={Kore:'es_MX-claude-high',Aoede:'es_MX-claude-high',Charon:'es_MX-ald-medium',Puck:'es_ES-davefx-medium'};
+let lib=null,fila=Promise.resolve();
+function piper(texto){const voz=PIPER[cfg.v]||PIPER.Kore,r=fila.then(async()=>{try{lib=lib||await import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm');
+  return await lib.predict({text:texto,voiceId:voz},x=>{if(x.total&&x.loaded<x.total)ver('Descargando voz Piper: '+Math.round(x.loaded*100/x.total)+'%')})}
+  catch(e){throw new Error('Piper: '+((e&&e.message)||e))}});fila=r.catch(()=>{});return r}
+async function con(texto,p){if(p==='piper')return piper(texto);const k=cfg.keys[p];if(!k)throw new Error('Falta la clave. Toca 🔑.');
  let fallo,lim;for(const [mod,voz] of [['gemini-3.8-flash-lite-tts',{voice:cfg.v}],['gemini-3.8-flash-tts',{voice:cfg.v}],['gemini-3.1-flash-tts-preview',{prebuiltVoiceConfig:{voiceName:cfg.v}}],['gemini-2.5-flash-preview-tts',{prebuiltVoiceConfig:{voiceName:cfg.v}}]]){
   if(lleno[mod]>Date.now())continue;
   for(const idioma of [true,false])try{const j=await post('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{contents:[{parts:[{text:texto,...(idioma&&voz.voice&&{speechMetadata:{style:'voz natural y cálida, como un profesor que explica, con pausas y entonación, en español latino'}})}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:voz,...(idioma&&{languageCode:'es-US'})}}},{'x-goog-api-key':k});
@@ -33,7 +35,8 @@ const enCurso=new Map();
 function audioDe(t){const key=hash(cfg.p+cfg.v+t);if(!enCurso.has(key))enCurso.set(key,(async()=>{let b=await idb('readonly',s=>s.get(key)).catch(()=>null);if(!b){b=await pedir(t);await idb('readwrite',s=>s.put(b,key)).catch(()=>{})}return b})().finally(()=>enCurso.delete(key)));return enCurso.get(key)}
 const cola=new Map(),espera=ms=>new Promise(r=>setTimeout(r,ms));let corriendo=false,total=0,aviso='',ver=()=>{};
 const decir=m=>{aviso=m;ver(m)};
-function encolar(l){if(!cola.size)total=0;for(const x of l)if(!cola.has(x.t)){cola.set(x.t,0);total++}correr()}
+const contadas=new Set();
+function encolar(l){if(!cola.size){total=0;contadas.clear()}for(const x of l)if(!contadas.has(x.t)){contadas.add(x.t);cola.set(x.t,0);total++}correr()}
 async function correr(){if(corriendo)return;corriendo=true;let saltados=0,parar=false,pausa=0;const activos=new Set();
  const avance=()=>decir('Cargando: '+(total-cola.size)+' de '+total+' listas');
  async function obrero(){while(cola.size&&!parar){if(pausa>Date.now()){await espera(3000);continue}
@@ -56,11 +59,11 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
  const a=new Audio(),bar=document.createElement('div');let lista=[],i=0,gen=0,url='',fin=0,vivo=true;
  bar.style.cssText='position:sticky;bottom:0;background:#11212D;color:#fff;padding:10px;border-radius:14px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;z-index:5';
  const sel=(k,o)=>'<select data-k="'+k+'">'+o.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>';
- bar.innerHTML=sel('p',[['chirp','Chirp 3 HD'],['gem','Gemini']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'⏲ no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
+ bar.innerHTML=sel('p',[['gem','Gemini'],['piper','Piper (sin límite)']])+sel('v',[['Kore','Mujer 1'],['Aoede','Mujer 2'],['Charon','Hombre 1'],['Puck','Hombre 2']])+sel('r',[[.75,'0.75×'],[.95,'0.95×'],[1,'1×'],[1.05,'1.05×'],[1.25,'1.25×'],[1.5,'1.5×']])+sel('s',[[0,'⏲ no'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[60,'60 min']])+
  '<button data-a="atras">−10 s</button><button data-a="play">▶ Reproducir</button><button data-a="adel">+10 s</button><button data-a="todo">⬇ Guardar</button><button data-a="clave">🔑</button><button data-a="x">✕</button><small style="width:100%;text-align:center"></small><small id="car" style="width:100%;text-align:center;opacity:.7"></small>';
  root.append(bar);const $=s=>bar.querySelector(s),info=m=>$('small').textContent=m,bp=$('[data-a=play]');
  ['p','v','r'].forEach(k=>$('[data-k='+k+']').value=cfg[k]);
- const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:2000)};armar();
+ const armar=()=>{lista=trozos(els,cfg.p==='gem'?3500:700)};armar();
  const g=cfg.pos[id];if(g&&g.p===cfg.p+'2'&&lista[g.i]){i=g.i;info('Continúa donde quedaste')}
  const marca=()=>{lista.forEach(x=>x.els.forEach(e=>e.style.background=''));if(a.src&&lista[i])lista[i].els.forEach(e=>e.style.background='rgba(233,170,0,.22)')};
  const recordar=()=>{if(a.src){cfg.pos[id]={p:cfg.p+'2',i,t:a.currentTime};guardar()}};
@@ -79,7 +82,7 @@ async function abrir(root,id,els){await cargar();if(cerrarAct)cerrarAct();
   if(k==='r'){cfg.r=+v;a.playbackRate=+v}else{a.pause();gen++;cola.clear();cfg[k]=v;a.removeAttribute('src');bp.textContent='▶ Reproducir';armar();i=Math.min(i,lista.length-1);marca()}guardar()};
  bar.onclick=async e=>{const c=e.target.dataset.a;if(!c)return;
   if(c==='x')return cerrar();
-  if(c==='clave'){const k=prompt('Pega tu clave de '+(cfg.p==='gem'?'Gemini (AI Studio)':'Google Cloud Text-to-Speech')+':',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
+  if(c==='clave'){if(cfg.p==='piper')return info('Piper no necesita clave');const k=prompt('Pega tu clave de '+'Gemini (AI Studio)'+':',cfg.keys[cfg.p]||'');if(k!==null){cfg.keys[cfg.p]=k.trim();guardar();info('Clave guardada en este equipo')}return}
   if(!lista.length)return info('La nota no tiene texto');
   if(c==='play'){if(!a.src)return poner(i,(cfg.pos[id]&&cfg.pos[id].i===i&&cfg.pos[id].t)||0,true);return a.paused?a.play():a.pause()}
   if(c==='todo')return todo();
