@@ -26,3 +26,20 @@
 ::highlight(lec-frase){background:#f5c54240}
 ::highlight(lec-palabra){background:#f5c542;color:#111}
 #nt .lec-on{background:#f5c54240;border-radius:6px}
+
+/* lista de notas */
+#nt [hidden]{display:none!important}
+#nt .nt-op{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:4px 0}#nt .nt-op span{opacity:.7}
+#nt select{font:inherit;font-size:13px;padding:6px 8px;border-radius:10px;border:1px solid #8886;background:var(--paper,#fff);color:inherit}
+#nt .nt-fila{display:flex;align-items:stretch;border:1px solid #8886;border-radius:14px;margin:8px 0;overflow:hidden}
+#nt .nt-fila .it{flex:1;min-width:0;margin:0;border:0;border-radius:0;text-align:left;display:flex;flex-direction:column;gap:2px}
+#nt .nt-fila .it b{overflow-wrap:anywhere}#nt .nt-fila .it span{font-size:13px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nt .nt-fila .it small{font-size:11px;opacity:.55}
+#nt .nt-fila .nt-mas{border:0;border-radius:0;min-width:48px;font-size:22px}
+#nt .nt-sel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}#nt .nt-sel button{padding:8px 10px}#nt button:disabled{opacity:.4}
+#nt .rojo{color:#e5534b}
+#nt .nt-vacio{text-align:center;opacity:.7;margin:32px 0}
+#nt .nt-pie{display:flex;justify-content:space-between;gap:8px;margin-top:20px}
+#nt .nt-fondo{position:fixed;inset:0;z-index:10;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+#nt .nt-hoja{width:min(480px,100%);max-height:85vh;overflow:auto;box-sizing:border-box;background:var(--paper,#fff);border-radius:20px 20px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px);display:flex;flex-direction:column;gap:8px}
+#nt .nt-hoja p{margin:0}#nt .nt-hoja .op{flex:none;width:100%}#nt .nt-hoja .pri{background:#2852B5;border-color:#2852B5;color:#fff}#nt .nt-tit{overflow-wrap:anywhere}
+#nt .nt-av{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:11;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#111;color:#fff;font-size:14px;box-shadow:0 6px 20px #0006}
