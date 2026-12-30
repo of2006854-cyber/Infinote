@@ -59,6 +59,22 @@ window.LZNOTAS=(()=>{
    b.onclick=()=>window.LZLEC.abrir(el,n.id,[q('h2'),q('#ntc')]);
    const p=document.createElement('button');p.textContent='✨ Voz pro';q('.ntbar').append(p);p.onclick=()=>{window.LZLEC.cerrar();window.LZVOZ.abrir(el,n.id,[q('h2'),q('#ntc')])}}
   q('#x').onclick=lista;q('#e').onclick=()=>editar(n);
-  let seguro=false;q('#d').onclick=async()=>{if(!seguro){seguro=true;q('#d').textContent='¿Borrar? Toca otra vez';return}await op('readwrite',s=>s.delete(n.id));lista()}}
+  let seguro=false;q('#d').onclick=async()=>{if(!seguro){seguro=true;q('#d').textContent='¿Borrar? Toca otra vez';return}await op('readwrite',s=>s.delete(n.id));lista()};
+  /* barra superior delgada: atrás · Escuchar · menú */
+  const barra=q('.ntbar'),[oir,pro]=[...barra.children].slice(3),menu=document.createElement('div'),mas=document.createElement('button');
+  const ic=d=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;flex:none"><path d="'+d+'"/></svg>';
+  barra.classList.add('pro');menu.className='mn';menu.hidden=true;
+  q('#x').innerHTML=ic('M19 12H5M11 6l-6 6 6 6');q('#x').setAttribute('aria-label','Volver a notas');
+  pro.innerHTML=ic('M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z')+'<span>Escuchar</span>';pro.className='oir';
+  mas.innerHTML=ic('M12 5h.01M12 12h.01M12 19h.01');mas.setAttribute('aria-label','Más opciones');
+  oir.textContent='Voz del teléfono';q('#d').textContent='Borrar nota';q('#e').textContent='Editar';
+  menu.append(q('#e'),oir,q('#d'));barra.append(q('#x'),pro,mas,menu);
+  mas.onclick=()=>{menu.hidden=!menu.hidden};menu.addEventListener('click',ev=>{if(ev.target.id!=='d')menu.hidden=true});
+  const css=document.createElement('style');css.textContent='#nt .ntbar.pro{align-items:center;gap:6px;margin:0 -8px;padding:calc(env(safe-area-inset-top,0px) + 6px) 0 6px;border-bottom:1px solid #8883}'+
+   '#nt .ntbar.pro button{display:flex!important;align-items:center;justify-content:center;gap:8px;width:auto!important;min-width:42px!important;height:42px!important;min-height:0!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:21px!important;line-height:1!important;white-space:nowrap}'+
+   '#nt .ntbar.pro .oir{margin-left:auto!important;padding:0 16px!important;background:#8882!important;font-size:14px;font-weight:600}'+
+   '#nt .ntbar.pro .mn{position:absolute;right:0;top:100%;min-width:200px;padding:6px;border-radius:14px;background:inherit;border:1px solid #8885;box-shadow:0 10px 28px #0006}#nt .ntbar.pro .mn[hidden]{display:none}'+
+   '#nt .ntbar.pro .mn button{width:100%!important;justify-content:flex-start;border-radius:10px!important}';
+  barra.append(css)}
  return{todas:()=>op('readonly',s=>s.getAll()),guardar:n=>op('readwrite',s=>s.put(n)),quitar:id=>op('readwrite',s=>s.delete(id)),refrescar(){if(el&&!el.hidden&&el.querySelector('#l'))lista()},abrir(){if(!el){el=document.createElement('div');el.id='nt';document.body.append(el)}el.hidden=false;lista()},md}
 })();
