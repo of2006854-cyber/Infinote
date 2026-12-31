@@ -18,14 +18,29 @@ window.LZPZ=(()=>{
    for(const t of s.trazos){x.strokeStyle=x.fillStyle=t.c;x.lineWidth=t.g;const p=t.p;x.beginPath();if(p.length===1){x.arc(p[0][0],p[0][1],t.g/2,0,7);x.fill();continue}
     x.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length-1;i++)x.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);x.lineTo(p[p.length-1][0],p[p.length-1][1]);x.stroke()}};
   const punto=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  cv.onpointerdown=e=>{e.stopPropagation();const dedo=e.pointerType==='touch';if(dedo&&(lapiz||Date.now()-(s.pluma||0)<1500))return;
-   /* si la palma llegó antes que el lápiz, manda el lápiz */
-   if(e.pointerType==='pen'){s.pluma=Date.now();if(s.act&&s.act.dedo){s.trazos.splice(s.trazos.indexOf(s.act.t),1);s.act=null}}if(s.act)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
-   s.act={dedo,pen:e.pointerType==='pen',id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),toque:true,t:{c:color,g:grosor,p:[punto(e)]}};s.trazos.push(s.act.t);pintar();botones()};
-  cv.onpointermove=e=>{if(!s.act||s.act.id!==e.pointerId)return;if(Math.hypot(e.clientX-s.act.x,e.clientY-s.act.y)>8){s.act.toque=false;s.rehacer=[]}const l=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of l.length?l:[e])s.act.t.p.push(punto(c));pintar()};
-  /* solo un toque corto con el dedo voltea; el lápiz siempre escribe, también los puntos */
-  cv.onpointerup=e=>{const a=s.act;if(!a||a.id!==e.pointerId)return;s.act=null;if(a.pen){s.pluma=Date.now();return}if(a.toque&&Date.now()-a.hora<350&&!(a.dedo&&a.hora-(s.dedoFin||0)<500)){s.trazos.pop();pintar();botones();s.o.voltear()}else if(a.dedo)s.dedoFin=Date.now()};
-  cv.onpointercancel=e=>{if(s.act&&s.act.id===e.pointerId)s.act=null};
+  /* LÁPIZ: solo escribe. DEDO: con lápiz detectado solo voltea (toque limpio); la palma se descarta */
+  const dedos=new Set();let dedo=null;
+  const nuevo=e=>{const t={c:color,g:grosor,p:[punto(e)]};s.trazos.push(t);s.rehacer=[];s.act={id:e.pointerId,t,pen:e.pointerType==='pen'};pintar();botones()};
+  cv.onpointerdown=e=>{e.stopPropagation();e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+   if(e.pointerType==='pen'){s.pluma=Date.now();dedo=null;
+    if(!lapiz&&ls.get('lienzo-lapiz','')===''){lapiz=true;ls.set('lienzo-lapiz','1')}
+    if(s.act&&!s.act.pen){s.trazos.splice(s.trazos.indexOf(s.act.t),1);s.act=null}
+    if(!s.act)nuevo(e);return}
+   if(e.pointerType==='touch'){dedos.add(e.pointerId);
+    const palma=dedos.size>1||(s.act&&s.act.pen)||Date.now()-(s.pluma||0)<600||Math.max(e.width||0,e.height||0)>70;
+    if(palma){dedo=null;return}}
+   dedo={id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),limpio:true};
+   if((!lapiz||e.pointerType==='mouse')&&!s.act)nuevo(e)};
+  cv.onpointermove=e=>{if(e.pointerType==='pen')s.pluma=Date.now();
+   if(dedo&&dedo.id===e.pointerId&&Math.hypot(e.clientX-dedo.x,e.clientY-dedo.y)>12)dedo.limpio=false;
+   if(!s.act||s.act.id!==e.pointerId)return;const l=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of l.length?l:[e])s.act.t.p.push(punto(c));pintar()};
+  const soltar=(e,cancelado)=>{dedos.delete(e.pointerId);const a=s.act,d=dedo;
+   if(a&&a.id===e.pointerId){s.act=null;if(a.pen)s.pluma=Date.now()}
+   if(!d||d.id!==e.pointerId)return;dedo=null;
+   if(cancelado||!d.limpio||Date.now()-d.hora>350||Date.now()-(s.pluma||0)<600)return;
+   if(a&&a.id===e.pointerId){s.trazos.splice(s.trazos.indexOf(a.t),1);pintar();botones()}
+   s.o.voltear()};
+  cv.onpointerup=e=>soltar(e);cv.onpointercancel=e=>soltar(e,true);
   cv.onclick=e=>e.stopPropagation();
   const deshacer=()=>{if(s.trazos.length){s.rehacer.push(s.trazos.pop());pintar();botones()}else s.o.deshacer()};
   const rehacer=()=>{if(s.rehacer.length){s.trazos.push(s.rehacer.pop());pintar();botones()}};
@@ -42,7 +57,7 @@ window.LZPZ=(()=>{
    fila(h,'rehacer','Volver a poner el trazo',rehacer,!s.rehacer.length);
    fila(h,'limpiar','Despejar pizarra',despejar,!s.trazos.length);
    fila(h,'color','Editor de pizarra',editor,!s.o.dibuja);
-   fila(h,'lapiz',lapiz?'Desactivar modo lápiz óptico':'Activar modo lápiz óptico',()=>{lapiz=!lapiz;ls.set('lienzo-lapiz',lapiz?'1':'0')},!s.o.dibuja);
+   fila(h,'lapiz',lapiz?'Permitir escribir con el dedo':'Solo lápiz (el dedo voltea)',()=>{lapiz=!lapiz;ls.set('lienzo-lapiz',lapiz?'1':'0')},!s.o.dibuja);
    fila(h,'pizarra',activa?'Desactivar pizarra':'Activar pizarra',alternar,!s.o.dibuja);
    h.append(mk('hr'));
    fila(h,'editar','Editar nota',()=>s.o.editar());
