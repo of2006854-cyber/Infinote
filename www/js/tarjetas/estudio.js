@@ -769,6 +769,8 @@ function richEd(html,ph,onCh){const w=E('div','rt-w'),tb=E('div','rt-tb'),ed=E('
  S(B(sv('M4 6h16M4 10h10M4 14h16M4 18h10'),'Alinear a la izquierda',()=>ex('justifyLeft',null,1)),()=>document.queryCommandState('justifyLeft'));
  S(B(sv('M4 6h16M7 10h10M4 14h16M7 18h10'),'Centrar',()=>ex('justifyCenter',null,1)),()=>document.queryCommandState('justifyCenter'));
  S(B(sv('M4 6h16M4 10h16M4 14h16M4 18h16'),'Justificar',()=>ex('justifyFull',null,1)),()=>document.queryCommandState('justifyFull'));
+ const all=[...tb.children],cut=all.findIndex(x=>x.title==='Viñeta círculo');all.slice(cut).forEach(x=>x.classList.add('rt-x'));
+ const more=B('⋯','Más formato',b=>{b.classList.toggle('on',tb.classList.toggle('rt-all'))});more.classList.add('rt-more');tb.insertBefore(more,all[cut]);
  const refresh=()=>{const sl=getSelection();if(!sl.rangeCount||!ed.contains(sl.anchorNode))return;for(const[b,f]of st){let on=false;try{on=f()}catch(e){}b.classList.toggle('on',on)}};
  document.addEventListener('selectionchange',refresh);const _d=()=>document.removeEventListener('selectionchange',refresh);
  ed.addEventListener('input',ch);ed.addEventListener('keyup',keepSel);ed.addEventListener('mouseup',keepSel);ed.addEventListener('touchend',keepSel);ed.addEventListener('focus',closePal);
@@ -780,11 +782,16 @@ function richEd(html,ph,onCh){const w=E('div','rt-w'),tb=E('div','rt-tb'),ed=E('
  ed.addEventListener('click',e=>{const im=e.target;if(!im||im.tagName!=='IMG'){closeImg();return}e.preventDefault();ed.blur();ib.innerHTML='';const pv=E('img');pv.src=im.src;
   ib.append(pv,tbtn('trash','Quitar imagen',ev=>{ev.stopPropagation();im.remove();closeImg();onCh(ed.innerHTML);T('Imagen quitada. Toca Guardar')},'sm dng'),tbtn('close','Cancelar',ev=>{ev.stopPropagation();closeImg()},'sm'));ib.hidden=false;ib.scrollIntoView({block:'nearest'})});
  ed.addEventListener('input',closeImg);
- w.append(tb,ed,ib);w._dispose=()=>{document.removeEventListener('selectionchange',keepSel);_d()};return w}
+ w.append(tb,ed,ib);
+ let raf=0;const marks=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{w.querySelectorAll(':scope>.rt-del').forEach(x=>x.remove());if(!w.closest('.es-md.ed'))return;const W=w.getBoundingClientRect(),V=ed.getBoundingClientRect();
+  for(const im of ed.querySelectorAll('img')){const r=im.getBoundingClientRect();if(r.width<60||r.top<V.top-4||r.top+34>V.bottom)continue;const x=E('button','rt-del','✕');x.type='button';x.setAttribute('aria-label','Quitar imagen');x.style.top=(r.top-W.top+6)+'px';x.style.left=(r.right-W.left-40)+'px';
+   x.onclick=e=>{e.stopPropagation();im.remove();closeImg();onCh(ed.innerHTML);marks();T('Imagen quitada. Toca Guardar')};w.append(x)}})};
+ const ro=window.ResizeObserver?new ResizeObserver(marks):null;ro&&ro.observe(ed);ed.addEventListener('load',marks,true);ed.addEventListener('scroll',marks);ed.addEventListener('input',marks);marks();
+ w._dispose=()=>{ro&&ro.disconnect();document.removeEventListener('selectionchange',keepSel);_d()};return w}
 
 /* --- crear / editar una tarjeta (11 tipos) --- */
 const dataUrl=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).replace(/;codecs=[^;,]+/,''));fr.onerror=()=>r('');fr.readAsDataURL(b)});
-function imgRow(c,ik,withPt){const row=E('div','es-pickimg'),pv=E('img');
+function imgRow(c,ik,withPt){const row=E('div','es-pickimg ed-img'),pv=E('img');
  const upd=()=>{row.innerHTML='';if(c[ik]){if(withPt){const w=E('div','ty-imged'),im=E('img');im.src=c[ik];w.append(im);const place=e=>{const r=im.getBoundingClientRect();c.pt={x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)};dot()};const dot=()=>{w.querySelector('.ty-dot')?.remove();if(c.pt){const d=E('i','ty-dot');d.style.left=(c.pt.x*100)+'%';d.style.top=(c.pt.y*100)+'%';w.append(d)}};im.onclick=place;dot();row.append(w);row.append(E('div','ty-hint','Toca la imagen para marcar la parte que se preguntará.'))}else{pv.src=c[ik];row.append(pv)}}
   row.append(tbtn('img','Galería',async()=>{const fl=await pickFile('image/*');if(!fl)return;try{c[ik]=await imgFromFile(fl,MAXIMG);if(withPt)c.pt=null;upd()}catch(e){T('No se pudo leer la imagen')}},'sm'),
    tbtn('frame','Del lienzo',async()=>{const r=await pickRegion({ratio:0,hint:'Encuadra la parte del lienzo que quieres usar como imagen.'});if(!r)return;try{const sc=MAXIMG/Math.max(r.w,r.h),cv2=await renderRegion(r,Math.max(8,Math.round(r.w*sc)),Math.max(8,Math.round(r.h*sc)),bgNow());c[ik]=cv2.toDataURL('image/jpeg',.9);if(withPt)c.pt=null;upd()}catch(e){T('No se pudo capturar')}},'sm'));
@@ -794,6 +801,7 @@ function audRow(c,k){const row=E('div','es-pickimg');let rec=null,chunks=[];
   row.append(tbtn('up','Elegir audio',async()=>{const fl=await pickFile('audio/*');if(!fl)return;if(fl.size>6e6){T('El audio es muy grande (máximo 6 MB)');return}const u=await dataUrl(fl);if(!/^data:audio\//.test(u)){T('No se pudo leer el audio');return}c[k]=u;upd()},'sm'));
   const rb=tbtn('play',rec?'Detener':'Grabar',async()=>{if(rec){rec.stop();return}try{const st=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(st);rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};rec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());const bl=new Blob(chunks,{type:rec.mimeType||'audio/webm'});rec=null;if(bl.size>6e6){T('La grabación es muy larga (máximo 6 MB)');upd();return}const u=await dataUrl(bl);if(/^data:audio\//.test(u))c[k]=u;else T('No se pudo guardar la grabación');upd()};rec.start();upd()}catch(e){T('No se pudo acceder al micrófono')}},'sm');if(rec)rb.classList.add('dng');row.append(rb);
   if(c[k])row.append(tbtn('trash','',()=>{c[k]='';upd()},'sm dng'))};upd();return row}
+const mnBlock=t=>{const e=E('div','ty-mn');e.append(E('b',null,'Mnemotecnia'),E('span',null,t));return e};
 const lbl=t=>{const l=E('div','es-lbl',t);l.style.margin='6px 0 0';return l};
 const tarea=(c,k,ph,rows)=>{const x=E('textarea');x.value=c[k]||'';x.placeholder=ph||'';x.rows=rows||3;x.oninput=()=>{c[k]=x.value};return x};
 const tline=(c,k,ph)=>{const x=E('input');x.type='text';x.value=c[k]||'';x.placeholder=ph||'';x.oninput=()=>{c[k]=x.value};return x};
@@ -811,7 +819,7 @@ function listEd(c,k,min,max,ph,pairs,mcq){const box=E('div'),arr=c[k]=(Array.isA
 /* un editor por tipo: construye los campos dentro de «h» y enlaza todo con «c» */
 const EDT={
  basic:(h,c,eds)=>{for(const[label,k,ik]of[['Pregunta (anverso)','q','qi'],['Respuesta (reverso)','a','ai']]){const w=E('div');w.style.cssText='display:flex;flex-direction:column;gap:6px';const l=E('div','es-lbl',label);l.style.margin='4px 0 0';
-   const re=richEd(c[k+'h'],k==='q'?'Escribe la pregunta o el concepto…':'Escribe la respuesta…',x=>{c[k+'h']=x});eds.push(re);re.querySelector('.rt-ed').classList.add(k==='q'?'al-c':'al-j');w.append(l,re,imgRow(c,ik));h.append(w)}},
+   const re=richEd(c[k+'h'],k==='q'?'Escribe la pregunta o el concepto…':'Escribe la respuesta…',x=>{c[k+'h']=x});eds.push(re);re.querySelector('.rt-ed').classList.add(k==='q'?'al-c':'al-j');const bx=E('div','ed-box');bx.append(re,imgRow(c,ik));w.append(l,bx);h.append(w)}},
  mcq:(h,c)=>{if(!Array.isArray(c.opts)||!c.opts.length){c.opts=['',''];c.ci=0}if(c.ci==null)c.ci=0;h.append(lbl('Pregunta'),tarea(c,'q','Escribe la pregunta…'),imgRow(c,'qi'),lbl('Opciones (marca la correcta)'),listEd(c,'opts',2,6,'Opción',false,true),...exField(c))},
  tf:(h,c)=>{if(c.tv==null)c.tv=true;h.append(lbl('Afirmación'),tarea(c,'q','Escribe una afirmación que sea verdadera o falsa…'),imgRow(c,'qi'),lbl('¿Es verdadera?'));const r=E('div','row');for(const[v,l]of[[true,'Verdadera'],[false,'Falsa']]){const b=E('button','ty-o');b.type='button';b.textContent=l;b.style.flex='1';b.setAttribute('aria-pressed',String(!!c.tv===v));b.onclick=()=>{c.tv=v;[...r.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};r.append(b)}h.append(r,...exField(c))},
  fill:(h,c)=>{const x=tarea(c,'fl','Ej.: La [[mitocondria]] produce [[ATP|energía]].',4);const b=tbtn('edit','Ocultar la selección',()=>wrapSel(x,'[[',']]'),'sm');b.onpointerdown=e=>e.preventDefault();h.append(lbl('Texto con huecos'),x,b,E('div','ty-hint','Selecciona una palabra y pulsa «Ocultar la selección», o escribe [[palabra]]. Alternativas válidas: [[gato|felino]].'),imgRow(c,'qi'),...exField(c))},
@@ -845,13 +853,13 @@ function editCard(d,c0,keep){const isNew=!c0,c=c0?{...c0}:{id:uid('c'),q:'',a:''
  c.t=c.t&&TYPES[c.t]?c.t:'basic';if(c.qh==null)c.qh=escH(c.q);if(c.ah==null)c.ah=escH(c.a);
  return modal(isNew?'Nueva tarjeta':'Editar tarjeta',(b,f,done)=>{
   const bar=E('div','ty-sel'),host=E('div','ty-ed');
-  const render=()=>{eds.splice(0).forEach(x=>x._dispose());host.innerHTML='';EDT[c.t](host,c,eds,{isNew})};
+  const render=()=>{eds.splice(0).forEach(x=>x._dispose());host.innerHTML='';EDT[c.t](host,c,eds,{isNew});
+   const mn=tarea(c,'mn','Truco para recordarla…',2);mn.classList.add('ed-mn');const ml=lbl('Mnemotecnia (opcional)');host.append(ml,mn)};
   for(const[t,l]of TL.filter(([t])=>NEWT.includes(t)||(!isNew&&t===(c0.t||'basic')))){const x=E('button',null,l);x.type='button';x.dataset.t=t;x.setAttribute('aria-pressed',String(t===c.t));x.onclick=()=>{c.t=t;[...bar.children].forEach(y=>y.setAttribute('aria-pressed',String(y.dataset.t===t)));render()};bar.append(x)}
-  b.append(bar,host);render();
-  if(!isNew)f.append(mbtn('Eliminar',async()=>{if(await confirmM('Eliminar tarjeta','Se eliminará esta tarjeta.','Eliminar')){d.cards=d.cards.filter(x=>x.id!==c0.id);SV.gc=true;saveCards(d);done('del')}},'dng'));
-    f.append(mbtn('Cancelar',()=>done(null)));
+  const box=b.parentNode,hh=box.firstChild;box.parentNode.classList.add('ed');
+  b.append(host);
   const save=()=>{const err=SAVT[c.t](c);if(err){T(err);return false}
-   c.mt=Date.now();
+   c.mn=String(c.mn||'').trim();if(!c.mn)delete c.mn;c.mt=Date.now();
    if(c.t!=='basic'&&c.t!=='rev'){deriveQA(c);delete c.qh;delete c.ah}else if(c.t==='basic')delete c.t;
    const t=c.t||'basic';let extra=[];
    if(t==='cloze'){const ix=cIdx(c.cz);if(isNew&&c._multi!==false&&ix.length>1){const g=uid('g');c.grp=g;c.cn=ix[0];deriveQA(c);for(const n of ix.slice(1)){const k={...c,id:uid('c'),cn:n};deriveQA(k);extra.push(k)}}else if(isNew)delete c.cn;else{
@@ -867,9 +875,26 @@ function editCard(d,c0,keep){const isNew=!c0,c=c0?{...c0}:{id:uid('c'),q:'',a:''
      for(const i of ids)if(i!==c.oi&&!used.has(i)){const k={id:uid('c'),box:0,due:0,seen:0,ok:0,t,grp:g,oi:i,qi:c.qi,occ:c.occ,q:c.q,ex:c.ex};deriveQA(k);extra.push(k)}
      if(!c.oi){d.cards=d.cards.filter(x=>x.id!==c.id);d.cards.push(...extra);saveCards(d);return true}deriveQA(c)}
     delete c._multi;if(isNew){d.cards.push(c,...extra)}else{for(const k of TYK.concat(['qu','au','qi','ai','qh','ah']))if(!(k in c))delete c0[k];Object.assign(c0,c);d.cards.push(...extra)}saveCards(d);return true};
-  if(!isNew)f.append(mbtn(c0.sus?'Reactivar':'Suspender',()=>{const was=c0.sus;if(!save())return;if(was){delete c0.sus;delete c0.lap}else c0.sus=1;delete c0.bur;saveCards(d);done('ok')}));
-  if(isNew)f.append(mbtn('Guardar y otra',()=>{if(save()){done('more');T('Tarjeta guardada')}}));
-  f.append(mbtn('Guardar',()=>{if(save())done('ok')},'pri'))},{wide:true,sticky:true}).then(v=>{eds.forEach(x=>x._dispose());if(v==='more')return editCard(d,null,true);if(v||keep)(REFRESH?REFRESH():screenEdit(d))})}
+  /* cabecera: ✕ · título · vista previa · ⋮ · Guardar, y debajo los tipos */
+  const del=async()=>{if(await confirmM('Eliminar tarjeta','Se eliminará esta tarjeta.','Eliminar')){d.cards=d.cards.filter(x=>x.id!==c0.id);SV.gc=true;saveCards(d);done('del')}};
+  const susp=()=>{const was=c0.sus;if(!save())return;if(was){delete c0.sus;delete c0.lap}else c0.sus=1;delete c0.bur;saveCards(d);done('ok')};
+  const dup=()=>{if(!save())return;const k={...c0,id:uid('c'),box:0,due:0,seen:0,ok:0,mt:Date.now()};for(const x of['S','D','lr','lrn','bur','sus','lap','grp'])delete k[x];d.cards.splice(d.cards.indexOf(c0)+1,0,k);saveCards(d);done('ok');T('Tarjeta duplicada')};
+  const more=async()=>{const it=[];if((c0.t||'basic')!=='occ')it.push({label:'Duplicar tarjeta',v:'dup'});it.push({label:c0.sus?'Reactivar tarjeta':'Suspender tarjeta',v:'sus'},{label:'Eliminar tarjeta',v:'del',danger:true});
+   const v=await sheet('Más opciones',it);if(v==='dup')dup();else if(v==='sus')susp();else if(v==='del')del()};
+  const preview=()=>{const k=structuredClone(c),err=SAVT[k.t](k);if(err){T(err);return}
+   if(k.t==='cloze'&&k.cn==null)k.cn=cIdx(k.cz)[0];if(k.t==='occ'&&!k.oi)k.oi=k.occ[0].id;if(k.t!=='basic'&&k.t!=='rev')deriveQA(k);
+   const TY=TYPES[k.t];modal('Vista previa',(pb,pf,close)=>{pb.parentNode.parentNode.classList.add('ed-pv');
+    const Q={t:k.q,h:k.qh,i:k.qi},A={t:k.a,h:k.ah,i:k.ai},fz=TY&&TY.faces?TY.faces(k,false):k.t==='rev'?{q:A,a:Q}:{q:Q,a:A};
+    for(const[tag,face,back]of[['Pregunta',fz.q,false],['Respuesta',fz.a,true]]){const x=E('div','ed-face');x.append(E('div','es-lbl',tag));
+     if(TY&&TY.view)x.append(TY.view(k,back));else{if(face.i){const im=E('img');im.src=face.i;x.append(im)}const tx=E('div','rich');tx.innerHTML=face.h?cleanHtml(face.h):escH(face.t||'');x.append(tx)}
+     if(back&&k.mn&&k.mn.trim())x.append(mnBlock(k.mn.trim()));pb.append(x)}
+    pf.append(mbtn('Cerrar',()=>close(null),'pri'))},{wide:true})};
+  const hbtn=(label,html,fn,cls)=>{const x=E('button',cls||'ed-ib');x.type='button';x.innerHTML=html;x.setAttribute('aria-label',label);x.onclick=fn;return x};
+  const row=E('div','ed-top');row.append(hbtn('Cancelar','✕',()=>done(null)),hh.querySelector('.es-mt'),
+   hbtn('Vista previa','<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',preview));
+  if(!isNew)row.append(hbtn('Más opciones','⋮',more));
+  row.append(hbtn('Guardar','Guardar',()=>{if(save())done('ok')},'pri'));hh.append(row,bar);render();
+  if(isNew)f.append(mbtn('Guardar y otra',()=>{if(save()){done('more');T('Tarjeta guardada')}}))},{wide:true,sticky:true}).then(v=>{eds.forEach(x=>x._dispose());if(v==='more')return editCard(d,null,true);if(v||keep)(REFRESH?REFRESH():screenEdit(d))})}
 
 /* --- estudio --- */
 const STUDY={get shuffle(){return orderRand()},set shuffle(v){setOrder(v?'rand':'seq')},reverse:false};
@@ -1180,6 +1205,7 @@ function ltRun(d,ses,start){
    for(const f of inn.children){f.classList.add('nf');f.style.setProperty('--nf',col);
     const h=E('div','nf-hd'),tt=E('div','nf-tt'),cn=E('div','nf-cn','Ronda '+ses.round+' · '+(ses.pos+1)+' / '+ses.queue.length);tt.append(E('b',null,top0.name));h.append(tt,cn);
     f.prepend(h,E('div','nf-ft',top0!==dk?dk.name:''))}}
+  if(c.mn)inn.lastChild.append(mnBlock(c.mn));
   fc.append(inn);zoomBtns(inn);
   {const col=inn.firstChild.style.getPropertyValue('--nf');fc.style.setProperty('--nf',col);wrap.style.setProperty('--nf',col);wrap.classList.add('nf-wrap')}
   const act=E('div');act.style.minHeight='64px';
@@ -1282,6 +1308,7 @@ function runStudy(d,cards){
    for(const f of inn.children){f.classList.add('nf');f.style.setProperty('--nf',col);
     const h=E('div','nf-hd'),tt=E('div','nf-tt'),cn=E('div','nf-cn',total?Math.min(idx,total)+' / '+total:'Repaso');tt.append(E('b',null,top0.name));h.append(tt,cn);
     f.prepend(h,E('div','nf-ft',top0!==dk?dk.name:''))}}
+  if(c.mn)inn.lastChild.append(mnBlock(c.mn));
   fc.append(inn);zoomBtns(inn);
   {const col=inn.firstChild.style.getPropertyValue('--nf');fc.style.setProperty('--nf',col);wrap.style.setProperty('--nf',col);wrap.classList.add('nf-wrap');
    if(combo>=2)top.insertBefore(E('div','nf-combo','🔥 x'+combo),pk)}
@@ -1356,7 +1383,8 @@ function validateJSON(j,fname){const rep={kind:'json',errors:[],warn:[],unknown:
   for(const k of['qi','ai']){if(o[k]){if(dataImg(o[k])){c[k]=o[k];rep.media++}else rep.warn.push(lab+': imagen «'+k+'» inválida, se omitió')}}
   for(const k of['qu','au']){if(o[k]){if(dataAud(o[k])){c[k]=o[k];rep.media++}else rep.warn.push(lab+': audio inválido, se omitió')}}
   for(const k of['qh','ah','cz']){if(typeof o[k]==='string'){c[k]=cleanHtml(o[k]);if(/lienzo-img:/.test(o[k]))rep.warn.push(lab+': referencia de imagen sin archivo (se omite)')}}
-  for(const k of['opts','items','pairs','tv','ci','ex','fl','cn','grp','pt','czh','occ','oi'])if(o[k]!==undefined)c[k]=o[k];
+  for(const k of['opts','items','pairs','tv','ci','ex','fl','cn','grp','pt','czh','occ','oi','mn'])if(o[k]!==undefined)c[k]=o[k];
+  if(c.mn!==undefined)c.mn=S_(c.mn);
   if(c.ex!==undefined)c.ex=S_(c.ex);if(c.fl!==undefined)c.fl=S_(c.fl);
   /* validación por tipo */
   if(t==='mcq'){if(!Array.isArray(c.opts)||c.opts.length<2||c.opts.length>8||!Number.isInteger(c.ci)||c.ci<0||c.ci>=c.opts.length)return err('opción múltiple inválida (opts/ci)');c.opts=c.opts.map(S_)}
@@ -1592,12 +1620,12 @@ async function buildApkg(decks){const[JZ,SQL]=await ankiLibs(),rep={cards:0,note
  const conv=(t,why)=>{rep.converted[t]=(rep.converted[t]||0)+1;if(why&&!rep.lost.includes(why))rep.lost.push(why)};
  const toCloze=(h,n)=>String(h||'').replace(/\{\{c(\d+)::/g,(m)=>'{{c'+(n||1)+'::');
  for(const d of decks){const name=pathOf(d,ids).join('::').replace(/[\x1f]/g,'');const did=ensureD(name);
-  for(const c of d.cards){const t=c.t||'basic',ex=c.ex?'<br><br>'+esc(c.ex):'';let n=null;
-   const F=c.qh||esc(c.q),B=c.ah||esc(c.a);
+  for(const c of d.cards){const t=c.t||'basic',mn=c.mn?'<br><br>'+esc(c.mn):'',ex=(c.ex?'<br><br>'+esc(c.ex):'')+mn;let n=null;
+   const F=c.qh||esc(c.q),B=(c.ah||esc(c.a))+mn;
    if(t==='basic')n=note('basic',[hx(F)+imgTag(c.qi)+sndTag(c.qu),hx(B)+imgTag(c.ai)+sndTag(c.au)],did,[0]);
    else if(t==='rev')n=note('rev',[hx(F)+imgTag(c.qi),hx(B)+imgTag(c.ai)],did,[0,1]);
    else if(t==='type'){n=note('type',[esc(c.q)+imgTag(c.qi),esc(String(c.a).split('|')[0])],did,[0]);if(String(c.a).includes('|'))conv('type','respuestas alternativas (|) de «Escritura»')}
-   else if(t==='cloze'){const key=c.grp||c.id;if(c.grp&&grp.has(key)){const g=grp.get(key);g.ords.push((c.cn||1)-1);continue}const txt=c.cn==null?toCloze(c.cz,1):c.cz;n=note('cloze',[hx(txt),esc(c.ex||'')],did,[c.cn==null?0:c.cn-1]);if(c.grp)grp.set(key,n)}
+   else if(t==='cloze'){const key=c.grp||c.id;if(c.grp&&grp.has(key)){const g=grp.get(key);g.ords.push((c.cn||1)-1);continue}const txt=c.cn==null?toCloze(c.cz,1):c.cz;n=note('cloze',[hx(txt),esc(c.ex||'')+mn],did,[c.cn==null?0:c.cn-1]);if(c.grp)grp.set(key,n)}
    else if(t==='fill'){const txt=esc(c.fl).replace(/\[\[([^\]]+)\]\]/g,(m,x)=>'{{c1::'+x.split('|')[0]+'}}');n=note('cloze',[txt,esc(c.ex||'')],did,[0]);conv('fill','alternativas [[a|b]] y escritura del hueco (en Anki se muestra/oculta)')}
    else if(t==='mcq'){const L=c.opts.map((o,i)=>'<br>'+String.fromCharCode(65+i)+') '+esc(o)).join('');n=note('basic',[esc(c.q)+imgTag(c.qi)+'<br>'+L,'<b>'+String.fromCharCode(65+c.ci)+') '+esc(c.opts[c.ci])+'</b>'+ex],did,[0]);conv('mcq','las opciones de «Opción múltiple» se muestran como lista (sin interacción)')}
    else if(t==='tf'){n=note('basic',[esc(c.q)+imgTag(c.qi)+'<br><i>(Verdadero o falso)</i>','<b>'+(c.tv?'Verdadero':'Falso')+'</b>'+ex],did,[0]);conv('tf','«Verdadero o falso» se convierte en pregunta con respuesta')}
@@ -1706,7 +1734,7 @@ async function exportFlow(decks){
    incorrecta → solo «Otra vez»; casi correcta → «Otra vez» o «Difícil»; correcta → «Difícil», «Bien» o «Fácil». FSRS no cambia. */
 const TL=[['basic','Básica'],['cloze','Cloze'],['rev','Inversa'],['occ','Oclusión de imagen'],['mcq','Opción múltiple'],['tf','Verdadero o falso'],['fill','Completar espacios'],['img','Imagen'],['aud','Audio'],['type','Escritura'],['match','Relacionar'],['order','Ordenar']];
 const NEWT=['basic','cloze','rev','occ'];
-const TYK=['t','opts','ci','tv','ex','fl','cz','cn','grp','pairs','items','pt','czh','occ','oi'];       /* campos propios de los tipos (se exportan/importan) */
+const TYK=['t','opts','ci','tv','ex','fl','cz','cn','grp','pairs','items','pt','czh','occ','oi','mn'];       /* campos propios de los tipos (se exportan/importan) */
 const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
 const lev=(a,b)=>{const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
 /* 'ok' | 'near' | 'no' (null si está vacío). Alternativas válidas separadas con «|» */
