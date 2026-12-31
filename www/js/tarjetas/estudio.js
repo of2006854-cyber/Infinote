@@ -314,12 +314,14 @@ function balance(iv,min,load,max=CFG.maxIv){if(iv<3)return Math.max(iv,min);cons
 /* Bien primero y Fácil siempre después de Bien */
 function revDays(c0,r,n){const raw=ivDays(c0,n),load=dayLoad(n,c0.id),gd=balance(raw[2],1,load,raw[4]);return Math.min(CFG.maxIv,r===2?gd:balance(raw[3],gd+1,load,raw[5]))}
 /* Cola del día: aprendizaje → repasos por fecha (al azar dentro del día) mezclados con las nuevas */
+/* mezcla que sale IGUAL en celular y tablet: depende de la tarjeta y del día, no del aparato */
+function azarDia(c,dia){const s=(c.id||c.q||'')+'|'+dia;let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;return(h>>>0)/4294967296}
 function queue(d){const n=Date.now(),o={nw:[],lrn:[],rev:[]},k0=todayK(),sub=subtree(d),seen=new Set(),sid=new Set(),pool=[],rnd=orderRand();
  for(const x of sub){
   for(const c of x.cards){if(seen.has(c)||(c.id&&sid.has(c.id)))continue;seen.add(c);if(c.id)sid.add(c.id);if(c.sus||c.bur===k0)continue;if(!c.seen)pool.push(c);else{fsMig(c);if(c.lrn){if((c.due||0)<=n)o.lrn.push(c)}else if(sod(c.due||0)<=sod(n))o.rev.push(c)}}}
  /* nuevas: hasta el cupo diario de este mazo. Aleatorio = sorteo entre TODAS las del mazo y de todos sus submazos (cualquier nivel). Secuencial = en el orden del mazo (propias, luego cada submazo). */
- {const L=Math.min(newLeft(d.id),pool.length);if(rnd){for(let i=0;i<L;i++){const j=i+Math.floor(Math.random()*(pool.length-i));const t=pool[i];pool[i]=pool[j];pool[j]=t}}o.nw=pool.slice(0,L)}
- if(rnd){const rk=new Map(o.rev.map(c=>[c,sod(c.due||0)+Math.random()*DAY*.99]));o.rev.sort((a,b)=>rk.get(a)-rk.get(b))}else o.rev.sort((a,b)=>(a.due||0)-(b.due||0));
+ {const L=Math.min(newLeft(d.id),pool.length);if(rnd){const h=new Map(pool.map(c=>[c,azarDia(c,k0)]));pool.sort((a,b)=>h.get(a)-h.get(b))}o.nw=pool.slice(0,L)}
+ if(rnd){const rk=new Map(o.rev.map(c=>[c,sod(c.due||0)+azarDia(c,k0)*DAY*.99]));o.rev.sort((a,b)=>rk.get(a)-rk.get(b))}else o.rev.sort((a,b)=>(a.due||0)-(b.due||0));
  return o}
 const qList=d=>{const q=queue(d),rv=q.rev,nw=q.nw,tot=rv.length+nw.length,out=[...q.lrn];let ni=0,ri=0;const step=nw.length?tot/nw.length:0;
  for(let i=0;i<tot;i++){if(ni<nw.length&&(ri>=rv.length||i>=Math.floor((ni+.5)*step)))out.push(nw[ni++]);else out.push(rv[ri++])}return out};
