@@ -755,9 +755,12 @@ function richEd(html,ph,onCh){const w=E('div','rt-w'),tb=E('div','rt-tb'),ed=E('
  const st=[];const S=(b,f)=>{st.push([b,f]);return b};
  const size=n=>{back();const v=+document.queryCommandValue('fontSize')||3;ex('fontSize',String(Math.min(7,Math.max(1,v+n))))};
  B('<span style="font-size:13px">A−</span>','Disminuir letra',()=>size(-1));B('<span style="font-size:19px">A+</span>','Agrandar letra',()=>size(1));sep();
- const vv=window.visualViewport,place=()=>tb.style.setProperty('--kb',Math.max(0,vv?innerHeight-vv.height-vv.offsetTop:0)+'px');
- const undock=()=>{const m=tb.closest('.es-md');if(!tb.classList.contains('rt-dock'))return;closePal();tb.classList.remove('rt-dock');w.prepend(tb);if(m)m.style.paddingBottom='';vv&&vv.removeEventListener('resize',place)};
- ed.addEventListener('focus',()=>{const m=ed.closest('.es-md');if(!m||tb.classList.contains('rt-dock'))return;tb.classList.add('rt-dock');m.append(tb);place();m.style.paddingBottom=tb.offsetHeight+'px';vv&&vv.addEventListener('resize',place)});
+ /* la barra es el último bloque de la pantalla (no flota): solo se reserva el hueco que de verdad tape el teclado */
+ const vv=window.visualViewport,place=()=>{const m=tb.closest('.es-md');if(!m||!tb.classList.contains('rt-dock'))return;const gap=Math.max(0,Math.round(m.getBoundingClientRect().bottom-(vv?vv.offsetTop+vv.height:innerHeight)));m.style.paddingBottom=gap+'px';m.style.setProperty('--kb',gap+'px')};
+ const fit=()=>{place();if(document.activeElement===ed)ed.scrollIntoView({block:'nearest'})};
+ const watch=on=>{const f=on?'addEventListener':'removeEventListener';window[f]('resize',fit);if(vv){vv[f]('resize',fit);vv[f]('scroll',place)}};
+ const undock=()=>{const m=tb.closest('.es-md');if(!tb.classList.contains('rt-dock'))return;closePal();tb.classList.remove('rt-dock');w.prepend(tb);watch(false);if(m&&!m.querySelector('.rt-dock'))m.style.paddingBottom=''};
+ ed.addEventListener('focus',()=>{const m=ed.closest('.es-md');if(!m||tb.classList.contains('rt-dock'))return;tb.classList.add('rt-dock');m.append(tb);watch(true);place();for(const t of[250,600])setTimeout(fit,t)});
  ed.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==ed)undock()},150));
  S(B('<b style="font-size:17px">B</b>','Negrita',()=>ex('bold')),()=>document.queryCommandState('bold'));
  S(B('<i style="font-family:serif;font-size:18px;font-weight:600">I</i>','Cursiva',()=>ex('italic')),()=>document.queryCommandState('italic'));
@@ -787,7 +790,7 @@ function richEd(html,ph,onCh){const w=E('div','rt-w'),tb=E('div','rt-tb'),ed=E('
   for(const im of ed.querySelectorAll('img')){const r=im.getBoundingClientRect();if(r.width<60||r.top<V.top-4||r.top+34>V.bottom)continue;const x=E('button','rt-del','✕');x.type='button';x.setAttribute('aria-label','Quitar imagen');x.style.top=(r.top-W.top+6)+'px';x.style.left=(r.right-W.left-40)+'px';
    x.onclick=e=>{e.stopPropagation();im.remove();closeImg();onCh(ed.innerHTML);marks();T('Imagen quitada. Toca Guardar')};w.append(x)}})};
  const ro=window.ResizeObserver?new ResizeObserver(marks):null;ro&&ro.observe(ed);ed.addEventListener('load',marks,true);ed.addEventListener('scroll',marks);ed.addEventListener('input',marks);marks();
- w._dispose=()=>{ro&&ro.disconnect();document.removeEventListener('selectionchange',keepSel);_d()};return w}
+ w._dispose=()=>{ro&&ro.disconnect();watch(false);document.removeEventListener('selectionchange',keepSel);_d()};return w}
 
 /* --- crear / editar una tarjeta (11 tipos) --- */
 const dataUrl=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).replace(/;codecs=[^;,]+/,''));fr.onerror=()=>r('');fr.readAsDataURL(b)});
