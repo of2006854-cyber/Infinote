@@ -319,12 +319,13 @@ function azarDia(c,dia){const s=(c.id||c.q||'')+'|'+dia;let h=2166136261;for(let
 function queue(d){const n=Date.now(),o={nw:[],lrn:[],rev:[]},k0=todayK(),sub=subtree(d),seen=new Set(),sid=new Set(),pool=[],rnd=orderRand();
  for(const x of sub){
   for(const c of x.cards){if(seen.has(c)||(c.id&&sid.has(c.id)))continue;seen.add(c);if(c.id)sid.add(c.id);if(c.sus||c.bur===k0)continue;if(!c.seen)pool.push(c);else{fsMig(c);if(c.lrn){if((c.due||0)<=n)o.lrn.push(c)}else if(sod(c.due||0)<=sod(n))o.rev.push(c)}}}
+ o.lrn.sort((a,b)=>(a.due||0)-(b.due||0)||String(a.id).localeCompare(String(b.id)));
  /* nuevas: hasta el cupo diario de este mazo. Aleatorio = sorteo entre TODAS las del mazo y de todos sus submazos (cualquier nivel). Secuencial = en el orden del mazo (propias, luego cada submazo). */
  {const L=Math.min(newLeft(d.id),pool.length);if(rnd){const h=new Map(pool.map(c=>[c,azarDia(c,k0)]));pool.sort((a,b)=>h.get(a)-h.get(b))}o.nw=pool.slice(0,L)}
  if(rnd){const rk=new Map(o.rev.map(c=>[c,sod(c.due||0)+azarDia(c,k0)*DAY*.99]));o.rev.sort((a,b)=>rk.get(a)-rk.get(b))}else o.rev.sort((a,b)=>(a.due||0)-(b.due||0));
  return o}
 const qList=d=>{const q=queue(d),rv=q.rev,nw=q.nw,tot=rv.length+nw.length,out=[...q.lrn];let ni=0,ri=0;const step=nw.length?tot/nw.length:0;
- for(let i=0;i<tot;i++){if(ni<nw.length&&(ri>=rv.length||i>=Math.floor((ni+.5)*step)))out.push(nw[ni++]);else out.push(rv[ri++])}return out};
+ for(let i=0;i<tot;i++){if(ni<nw.length&&(ri>=rv.length||i>=Math.floor((ni+.5)*step)))out.push(nw[ni++]);else out.push(rv[ri++])}out._noShuf=true;return out};
 const dueN=d=>{const q=queue(d);return q.nw.length+q.lrn.length+q.rev.length};
 const masterN=d=>allC(d).filter(c=>{if(!c.seen)return false;fsMig(c);return !c.lrn&&(c.box||0)>=4}).length;
 /* Actualización de memoria FSRS-6 (estabilidad S y dificultad D) */
@@ -1342,7 +1343,7 @@ function runStudy(d,cards){
    const lg=CARDS.log||(CARDS.log=[]),op=wN?'n':lapse?'f':pre.lrn?'a':'r',iv0=pre.seen&&pre.lr&&pre.due>pre.lr?(pre.due-pre.lr)/DAY:0;
    const ent=[now,c.id,r,Math.round((c.due-now)/MIN),dk?dk.id:'',SES.id,op,r4(pre.S),r4(pre.D),r4(c.S),r4(c.D),r3(iv0),r3((c.due-now)/DAY),pre.st,stOf(c),Math.round(dtv),ty];
    const lastE=lg[lg.length-1];
-   if(!(lastE&&lastE[0]===ent[0]&&lastE[1]===ent[1]&&lastE[5]===ent[5])){lg.push(ent);h.ent=ent;if(op==='n')ncAdd(ncOf(c),1);SES.ops.push(ent);SV.logNew.push(ent);logDirty(lg.length-1);trimLog(lg)}
+   if(!(lastE&&lastE[0]===ent[0]&&lastE[1]===ent[1]&&lastE[5]===ent[5])){lg.push(ent);h.ent=ent;if(op==='n')ncAdd(ncOf(c),1,c.id);SES.ops.push(ent);SV.logNew.push(ent);logDirty(lg.length-1);trimLog(lg)}
    hist.push(h);if(hist.length>40)hist.shift();upU();
    if(lapse){c.lap=(c.lap||0)+1;if(c.lap>=LEECH&&!c.leech){c.leech=1;T('Tarjeta difícil: la has olvidado '+LEECH+' veces. Quedó marcada ⚠')}}
    if(dk){const t=tdOf(dk);if(wN)t.n++;else if(wR)t.r++}
@@ -1362,7 +1363,7 @@ function runStudy(d,cards){
  const upU=()=>{ub.disabled=!hist.length};
  /* deshacer: restaura el progreso de la tarjeta, el historial, el contador del día y los totales de la sesión */
  const undo=()=>{const h=hist.pop();if(!h){T('Nada que deshacer');return}stopT();const c=h.c;pRestore(c,h.snap);const lg=CARDS.log||[];
-  if(h.ent&&h.ent[6]==='n')ncAdd(ncOf(c),-1);if(h.ent){const i=lg.lastIndexOf(h.ent);if(i>=0){lg.splice(i,1);logDirty(i)}const j=SES.ops.lastIndexOf(h.ent);if(j>=0)SES.ops.splice(j,1);const k=SV.logNew.lastIndexOf(h.ent);if(k>=0)SV.logNew.splice(k,1)}
+  if(h.ent&&h.ent[6]==='n')ncAdd(ncOf(c),-1,c.id);if(h.ent){const i=lg.lastIndexOf(h.ent);if(i>=0){lg.splice(i,1);logDirty(i)}const j=SES.ops.lastIndexOf(h.ent);if(j>=0)SES.ops.splice(j,1);const k=SV.logNew.lastIndexOf(h.ent);if(k>=0)SV.logNew.splice(k,1)}
   if(h.dk&&h.td)h.dk.td=h.td;for(const k of Object.keys(S))S[k]=h.S[k];const i=pend.indexOf(c);if(i>=0)pend.splice(i,1);
   if(cur&&cur!==c&&!front.includes(cur))front.push(cur);if(valid(c))front.push(c);fl=false;combo=0;SV.touched.add(c.id);saveCards(h.dk);upU();show();T('Respuesta deshecha')};
  show()}
@@ -1921,7 +1922,8 @@ const NEW_DAY=30;
 /* Cada mazo (grande, submazo, sub-submazo…) lleva SU PROPIO contador diario: las tarjetas nuevas que empezaste
    al estudiar DESDE ese mazo. Estudiar desde otro nivel no gasta el cupo de este. */
 function ncDay(){const k=todayK();if(!CARDS.nc||CARDS.nc.d!==k)CARDS.nc={d:k,m:{}};if(!CARDS.nc.m)CARDS.nc.m={};return CARDS.nc.m}
-function ncAdd(id,n){if(!id)return;const m=ncDay();m[id]=Math.max(0,(+m[id]||0)+n);saveCards('meta')}
+function ncAdd(id,n,cid){if(!id)return;const m=ncDay();m[id]=Math.max(0,(+m[id]||0)+n);
+ if(cid){const x=CARDS.nc.ids||(CARDS.nc.ids={}),l=(x[id]||[]).filter(v=>v!==cid);if(n>0)l.push(cid);x[id]=l}saveCards('meta')}
 const newToday=id=>{const x=CARDS.nc;return x&&x.d===todayK()&&x.m?(+x.m[id]||0):0};
 /* Ajuste manual (por defecto 30): tarjetas nuevas por día, para cada mazo/submazo según desde dónde estudias */
 function newPerDay(){const v=Math.floor(+(CARDS.cfg&&CARDS.cfg.npd));return v>=1&&v<=9999?v:NEW_DAY}
@@ -2838,6 +2840,7 @@ window.LienzoStudySync={
  onWrite:fn=>{SYH.fn=fn},onClose:fn=>{SYH.cl=fn},
  uiOpen:()=>!root.hidden,
  idle:()=>(bd.classList.contains('cx-dk')||!!bd.querySelector('.dk-hd'))&&!root.querySelector('.es-selbar')&&!document.querySelector('.es-md'),
+ counts:()=>CARDS.decks.map(d=>{const q=queue(d);return[d.id,q.nw.length,q.lrn.length,q.rev.length]}),
  redraw:()=>{const d=bd.querySelector('.dk-hd')&&findDeck(CURE);d?screenEdit(d):screenDecks()},
  healthy:()=>!!(SV.loaded&&!SV.readFail&&!SV.lost.length&&!SV.err),
  get cards(){return CARDS},

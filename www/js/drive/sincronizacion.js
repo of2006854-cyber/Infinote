@@ -249,12 +249,16 @@ async function pullImgs(js,remote){const y=ST();await pool(tokensOf(js),async id
 
 /* --- mazos --- */
 const cparts=(c,PS)=>{const a={},b={};for(const k in c)(PS.has(k)?b:a)[k]=c[k];return[cyrb(canon(a)),cyrb(canon(b))]};
-const dparts=d=>{const r=Object.assign({},d);delete r.cards;return cyrb(canon(r))};
-function baseOf(lite){const PS=new Set(ST().PROG),c={};for(const x of lite.cards||[])c[x.id]=cparts(x,PS);return{dh:dparts(lite),c}}
+const dayN8=s=>{const[y,m,q]=String(s).split('-').map(Number);return y*10000+m*100+q};
+const dfields=d=>{const r=Object.assign({},d);delete r.cards;delete r.td;return r};
+const dparts=d=>{const r=dfields(d);return cyrb(canon(r))};
+function baseOf(lite){const PS=new Set(ST().PROG),c={};for(const x of lite.cards||[])c[x.id]=cparts(x,PS);return{dh:dparts(lite),f:JSON.parse(JSON.stringify(dfields(lite))),c}}
 function mergeDeck(B,L,R){
  const PS=new Set(ST().PROG),ldh=dparts(L),rdh=dparts(R);
  const fl=Object.assign({},L),fr=Object.assign({},R);delete fl.cards;delete fr.cards;
- const fields=(B&&ldh===B.dh&&rdh!==B.dh)?fr:fl;
+ const fields=Object.assign({},(B&&ldh===B.dh&&rdh!==B.dh)?fr:fl);
+ if(B&&B.f)for(const k of new Set([...Object.keys(fl),...Object.keys(fr)])){if(k==='td'||canon(fl[k])!==canon(B.f[k]))continue;if(fr[k]===undefined)delete fields[k];else fields[k]=fr[k]}
+ const a=L.td,z=R.td;if(a&&z)fields.td=a.d===z.d?{d:a.d,n:Math.max(a.n||0,z.n||0),r:Math.max(a.r||0,z.r||0)}:(dayN8(z.d)>dayN8(a.d)?z:a);else if(a||z)fields.td=a||z;
  const lm=new Map((L.cards||[]).map(c=>[c.id,c])),rm=new Map((R.cards||[]).map(c=>[c.id,c])),out=[],used=new Set();
  const one=id=>{const l=lm.get(id),r=rm.get(id),b=B&&B.c[id];
   if(l&&r){const[lc,lp]=cparts(l,PS),[rc,rp]=cparts(r,PS);if(lc===rc&&lp===rp)return l;
@@ -330,11 +334,14 @@ const MF=['cfg','goal','ach','best','gmet','nc','spd'];
 function metaLocal(){const C=ST().cards,o={};for(const k of MF)if(C[k]!==undefined)o[k]=C[k];return o}
 function mergeMeta(F,R,bs){
  const o=Object.assign({},F),fh=(bs&&bs.fh)||{};
- for(const k of['cfg','goal','spd']){if(R[k]===undefined)continue;if(F[k]===undefined){o[k]=R[k];continue}
+ if(F.cfg&&R.cfg){const B=fh.cfg?JSON.parse(fh.cfg):{},c=Object.assign({},F.cfg);for(const k of new Set([...Object.keys(F.cfg),...Object.keys(R.cfg)])){if(canon(F.cfg[k])!==canon(B[k]))continue;if(R.cfg[k]===undefined)delete c[k];else c[k]=R.cfg[k]}o.cfg=c}else if(R.cfg)o.cfg=R.cfg;
+ for(const k of['goal','spd']){if(R[k]===undefined)continue;if(F[k]===undefined){o[k]=R[k];continue}
   if(canon(R[k])!==canon(F[k])&&bs&&canon(F[k])===fh[k])o[k]=R[k]}
  for(const k of['ach','gmet']){const a=Object.assign({},R[k]||{},F[k]||{});for(const q in a){const x=+((R[k]||{})[q]||0),z=+((F[k]||{})[q]||0);a[q]=Math.max(x,z)}if(Object.keys(a).length)o[k]=a}
  if(R.best!==undefined||F.best!==undefined)o.best=Math.max(+R.best||0,+F.best||0);
- const a=F.nc,b=R.nc;if(a&&b){if(a.d===b.d){const m=Object.assign({},b.m||{});for(const q in a.m||{})m[q]=Math.max(+m[q]||0,+a.m[q]||0);o.nc={d:a.d,m}}else o.nc=String(b.d)>String(a.d)?b:a}else if(b)o.nc=b;
+ const a=F.nc,b=R.nc;if(a&&b){if(a.d===b.d){const m=Object.assign({},b.m||{}),ids={};for(const q in a.m||{})m[q]=Math.max(+m[q]||0,+a.m[q]||0);
+   for(const q of new Set([...Object.keys(a.ids||{}),...Object.keys(b.ids||{})])){ids[q]=[...new Set([...((a.ids||{})[q]||[]),...((b.ids||{})[q]||[])])].sort();m[q]=Math.max(+m[q]||0,ids[q].length)}
+   o.nc={d:a.d,m,ids}}else o.nc=dayN8(b.d)>dayN8(a.d)?b:a}else if(b)o.nc=b;
  return o}
 async function syncMeta(remote,dirty,can){
  const y=ST(),F=metaLocal(),lh=cyrb(canon(F)),rf=remote.get('s_meta'),bs=S.st.m;
@@ -473,7 +480,7 @@ async function syncStudy(remote){
   try{await fn(remote,dirty,can)}
   catch(e){if(e instanceof AuthErr||isNet(e)||(e&&e.status)||!navigator.onLine){hard=e;break}DIRTY.all=true;console.warn('drive/'+nm,e);S.err=nm+': '+String(e&&e.message||e).slice(0,100)}}
  if(hard){putBack(dirty);throw hard}
- if(y.uiOpen()&&y.idle()){const sig=cyrb(JSON.stringify(S.st.d));if(S.sig&&sig!==S.sig)y.redraw();S.sig=sig}else S.sig=cyrb(JSON.stringify(S.st.d))}
+ if(y.uiOpen()&&y.idle()){const sig=cyrb(JSON.stringify([S.st.d,S.st.m&&S.st.m.lh,y.counts()]));if(S.sig&&sig!==S.sig)y.redraw();S.sig=sig}}
 
 /* ---------- ciclo ---------- */
 let EDITS=0,CHG=0,seenSig='',fullAt=0,skipped=false,hold=0,busy=false,again=false,inSync=false,timer=0,state='off',label='';
