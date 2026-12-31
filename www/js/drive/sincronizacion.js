@@ -253,7 +253,7 @@ const dayN8=s=>{const[y,m,q]=String(s).split('-').map(Number);return y*10000+m*1
 const dfields=d=>{const r=Object.assign({},d);delete r.cards;delete r.td;return r};
 const dparts=d=>{const r=dfields(d);return cyrb(canon(r))};
 function baseOf(lite){const PS=new Set(ST().PROG),c={};for(const x of lite.cards||[])c[x.id]=cparts(x,PS);return{dh:dparts(lite),f:JSON.parse(JSON.stringify(dfields(lite))),c}}
-function mergeDeck(B,L,R){
+function mergeDeck(B,L,R,orph){
  const PS=new Set(ST().PROG),ldh=dparts(L),rdh=dparts(R);
  const fl=Object.assign({},L),fr=Object.assign({},R);delete fl.cards;delete fr.cards;
  const fields=Object.assign({},(B&&ldh===B.dh&&rdh!==B.dh)?fr:fl);
@@ -265,6 +265,8 @@ function mergeDeck(B,L,R){
    const content=(b&&lc===b[0]&&rc!==b[0])?r:(b&&rc===b[0]&&lc!==b[0])?l:((+r.mt||0)>(+l.mt||0)?r:l);
    let prog;if(lp===rp)prog=l;else if(b&&lp===b[1]&&rp!==b[1])prog=r;else if(b&&rp===b[1]&&lp!==b[1])prog=l;else prog=((+r.lr||0)>(+l.lr||0))?r:l;
    const o={};for(const k in content)if(!PS.has(k))o[k]=content[k];for(const k in prog)if(PS.has(k))o[k]=prog[k];return o}
+  /* si sale de este mazo (movida) pero tiene un repaso que el otro lado no vio, se guarda para aplicarlo donde esté */
+  const x=l||r;if(x&&b&&orph){const[cc,cp]=cparts(x,PS);if(cc===b[0]&&cp!==b[1]&&x.lr){const p={t:Date.now(),p:{}};for(const k of PS)if(x[k]!==undefined)p.p[k]=x[k];orph[id]=p}}
   if(l)return(!b||cparts(l,PS)[0]!==b[0])?l:null;      /* ya no está en Drive: solo se conserva si la editaste */
   if(r)return(!b||cparts(r,PS)[0]!==b[0])?r:null;      /* la borraste aquí: solo vuelve si la editaron allá */
   return null};
@@ -302,7 +304,7 @@ async function syncDecks(remote,dirty,can){
   const pull=async(merge,base)=>{
    const R=await getJson(remote,'d_'+id);if(!R||!Array.isArray(R.cards))throw new Error('mazo remoto inválido');
    await pullImgs(JSON.stringify(R),remote);
-   let out=R;if(merge){const B=base||(bs?await y.kv.get('sync:b:'+id):null);out=mergeDeck(B||null,merge,R)}
+   let out=R;if(merge){const B=base||(bs?await y.kv.get('sync:b:'+id):null);out=mergeDeck(B||null,merge,R,S.st.orph||(S.st.orph={}))}
    const full=JSON.parse(JSON.stringify(out));await y.inline(full);const dk=y.applyDeck(full);await y.flush();
    const l2=y.lite(dk),j2=JSON.stringify(l2),h2=cyrb(j2);
    if(merge&&h2!==rf.h){await pushImgs(j2,remote);await putJson(remote,'d_'+id,j2,h2);await setBase(l2,h2)}
@@ -327,10 +329,16 @@ async function syncDecks(remote,dirty,can){
    else if(can)await pull(null)
   }else if(bs){if(!GONE[id]){GONE[id]=Date.now();goneDirty=true}await forget()}
  },4);
+ /* repasos de tarjetas que cambiaron de mazo */
+ const O=S.st.orph||{};let moved=false;
+ if(can)for(const id in O){let dk=null,c=null;for(const d of C.decks){c=d.cards.find(x=>x.id===id);if(c){dk=d;break}}
+  if(c){if((+O[id].p.lr||0)>(+c.lr||0)){for(const k of y.PROG)delete c[k];Object.assign(c,O[id].p);y.applyDeck(dk);moved=true}delete O[id]}
+  else if(Date.now()-O[id].t>30*864e5)delete O[id]}
+ if(moved){await y.flush();again=true}
  if(goneDirty)await writeGone()}
 
 /* --- metas, logros y ajustes de tarjetas --- */
-const MF=['cfg','goal','ach','best','gmet','nc','spd'];
+const MF=['cfg','goal','ach','best','gmet','nc','spd','undone','bomba'];
 function metaLocal(){const C=ST().cards,o={};for(const k of MF)if(C[k]!==undefined)o[k]=C[k];return o}
 function mergeMeta(F,R,bs){
  const o=Object.assign({},F),fh=(bs&&bs.fh)||{};
@@ -341,7 +349,12 @@ function mergeMeta(F,R,bs){
  if(R.best!==undefined||F.best!==undefined)o.best=Math.max(+R.best||0,+F.best||0);
  const a=F.nc,b=R.nc;if(a&&b){if(a.d===b.d){const m=Object.assign({},b.m||{}),ids={};for(const q in a.m||{})m[q]=Math.max(+m[q]||0,+a.m[q]||0);
    for(const q of new Set([...Object.keys(a.ids||{}),...Object.keys(b.ids||{})])){ids[q]=[...new Set([...((a.ids||{})[q]||[]),...((b.ids||{})[q]||[])])].sort();m[q]=Math.max(+m[q]||0,ids[q].length)}
-   o.nc={d:a.d,m,ids}}else o.nc=dayN8(b.d)>dayN8(a.d)?b:a}else if(b)o.nc=b;
+   /* tarjetas nuevas deshechas (o reiniciadas): no vuelven a gastar cupo */
+   const at=Object.assign({},b.at),off=Object.assign({},b.off);for(const q in a.at||{})at[q]=Math.max(+at[q]||0,a.at[q]);for(const q in a.off||{})off[q]=Math.max(+off[q]||0,a.off[q]);
+   for(const q in ids){const l=ids[q].filter(c=>!((+off[c]||0)>(+at[c]||0)));if(l.length!==ids[q].length){ids[q]=l;m[q]=l.length}}
+   o.nc={d:a.d,m,ids,at,off}}else o.nc=dayN8(b.d)>dayN8(a.d)?b:a}else if(b)o.nc=b;
+ if(F.undone||R.undone)o.undone=[...new Set([...(R.undone||[]),...(F.undone||[])])].sort().slice(-1000);
+ const p=F.bomba,q=R.bomba;if(p||q)o.bomba=!p||!q?p||q:p.t!==q.t?(p.t>q.t?p:q):{t:p.t,u:p.u,m:Object.assign({},q.m,p.m)};
  return o}
 async function syncMeta(remote,dirty,can){
  const y=ST(),F=metaLocal(),lh=cyrb(canon(F)),rf=remote.get('s_meta'),bs=S.st.m;
@@ -364,14 +377,15 @@ const lsort=(a,b)=>a[0]-b[0]||String(a[1]).localeCompare(String(b[1]));
 function buckets(){const m=new Map();for(const l of ST().log()){if(!Array.isArray(l))continue;const k=mkey(l[0]);(m.get(k)||m.set(k,[]).get(k)).push(l)}for(const a of m.values())a.sort(lsort);return m}
 async function syncLog(remote,dirty,can){
  const y=ST(),keys=new Set(Object.keys(S.st.g));for(const[nm]of remote)if(nm.startsWith('g_'))keys.add(nm.slice(2));
- const localCheck=dirty.all||dirty.log;let B=null;const getB=()=>B||(B=buckets());
+ const undone=y.cards.undone||[],localCheck=dirty.all||dirty.log||(dirty.meta&&undone.length>0);let B=null;const getB=()=>B||(B=buckets());
  if(localCheck)for(const k of getB().keys())keys.add(k);
  for(const k of keys){
   const rf=remote.get('g_'+k),bs=S.st.g[k],rc=rf?(!bs||rf.h!==bs.rh):false;
   if(!localCheck&&!rc&&!(bs&&!rf))continue;      /* si Drive perdió el archivo, se vuelve a subir */
-  if(rc){if(!can)continue;const R=await getJson(remote,'g_'+k);if(Array.isArray(R)&&y.addLog(R)){await y.flush();B=null}}
+  if(rc){if(!can){skipped=true;if(localCheck)DIRTY.log=true;continue}const R=await getJson(remote,'g_'+k);if(Array.isArray(R)&&y.addLog(R)){await y.flush();B=null}}
   const arr=getB().get(k)||[];
-  if(!arr.length){S.st.g[k]={lh:'',rh:rf?rf.h:''};continue}
+  if(!arr.length){const h0=cyrb('[]');
+   if(rf&&bs&&rf.h!==h0&&undone.some(u=>mkey(u.split('|')[0])===k)){await putJson(remote,'g_'+k,'[]',h0);S.st.g[k]={lh:'',rh:h0}}else S.st.g[k]={lh:'',rh:rf?rf.h:''};continue}
   const lh=cyrb(JSON.stringify(arr));
   if(!rf||rf.h!==lh)await putJson(remote,'g_'+k,JSON.stringify(arr),lh);
   S.st.g[k]={lh,rh:lh}}}
@@ -381,9 +395,14 @@ const hLT=o=>{const r=Object.assign({},o);delete r.t;return cyrb(canon(r))};
 function mergeLT(F,R){const o=JSON.parse(JSON.stringify(F));o.cards=o.cards||{};
  for(const id in R.cards||{}){const a=o.cards[id],b=R.cards[id];if(!a||(+b.t||0)>(+a.t||0))o.cards[id]=b}
  if((+R.t||0)>(+F.t||0)){o.ses=R.ses||{};o.cfg=R.cfg||o.cfg}
- o.seq=Math.max(+F.seq||0,+R.seq||0);o.t=Math.max(+F.t||0,+R.t||0);return o}
+ o.seq=Math.max(+F.seq||0,+R.seq||0);o.t=Math.max(+F.t||0,+R.t||0);
+ /* reinicios: lo anterior a un reinicio no vuelve desde Drive ni desde otro aparato */
+ o.rst=Math.max(+F.rst||0,+R.rst||0);o.del=Object.assign({},F.del);for(const id in R.del||{})o.del[id]=Math.max(+o.del[id]||0,+R.del[id]||0);
+ for(const id in o.cards){const lim=Math.max(o.rst,+o.del[id]||0);if(lim&&(+o.cards[id].t||0)<=lim)delete o.cards[id]}
+ if(o.rst){o.ses=Object.assign({},o.ses);for(const id in o.ses)if((+o.ses[id].t0||0)<=o.rst)delete o.ses[id]}
+ return o}
 async function syncLT(remote,dirty,can){
- const y=ST(),F=await y.ltGet(),lh=hLT(F),rf=remote.get('s_lt'),bs=S.st.lt,empty=!Object.keys(F.cards||{}).length&&!Object.keys(F.ses||{}).length;
+ const y=ST(),F=await y.ltGet(),lh=hLT(F),rf=remote.get('s_lt'),bs=S.st.lt,empty=!Object.keys(F.cards||{}).length&&!Object.keys(F.ses||{}).length&&!F.rst&&!Object.keys(F.del||{}).length;
  if(!rf){if(!empty||bs){await putJson(remote,'s_lt',JSON.stringify(F),lh);S.st.lt={lh,rh:lh}}return}
  const lc=!bs||lh!==bs.lh,rc=!bs||rf.h!==bs.rh;
  if(bs&&!lc&&!rc)return;

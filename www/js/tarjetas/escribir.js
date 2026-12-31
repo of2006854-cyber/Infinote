@@ -20,6 +20,9 @@ window.LZPZ=(()=>{
   const punto=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   /* LÁPIZ: solo escribe. DEDO: con lápiz detectado solo voltea (toque limpio); la palma se descarta */
   const dedos=new Set();let dedo=null;
+  /* respuesta o pregunta que no cabe: el dedo desplaza el texto (el lápiz sigue escribiendo) */
+  const largo=()=>{const f=s.o.fc.querySelector(s.o.fl?'.st-f.bk':'.st-f:not(.bk)');return f&&f.scrollHeight>f.clientHeight+4?f:null};
+  cv.onwheel=e=>{const f=largo();if(f){f.scrollTop+=e.deltaY;e.preventDefault()}};
   const nuevo=e=>{const t={c:color,g:grosor,p:[punto(e)]};s.trazos.push(t);s.rehacer=[];s.act={id:e.pointerId,t,pen:e.pointerType==='pen'};pintar();botones()};
   cv.onpointerdown=e=>{e.stopPropagation();e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
    if(e.pointerType==='pen'){s.pluma=Date.now();dedo=null;
@@ -29,10 +32,12 @@ window.LZPZ=(()=>{
    if(e.pointerType==='touch'){dedos.add(e.pointerId);
     const palma=dedos.size>1||(s.act&&s.act.pen)||Date.now()-(s.pluma||0)<600||Math.max(e.width||0,e.height||0)>70;
     if(palma){dedo=null;return}}
-   dedo={id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),limpio:true};
-   if((!lapiz||e.pointerType==='mouse')&&!s.act)nuevo(e)};
+   const f=e.pointerType==='touch'?largo():null;
+   dedo={id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),limpio:true,f,top:f?f.scrollTop:0};
+   if((!lapiz||e.pointerType==='mouse')&&!s.act&&!f)nuevo(e)};
   cv.onpointermove=e=>{if(e.pointerType==='pen')s.pluma=Date.now();
    if(dedo&&dedo.id===e.pointerId&&Math.hypot(e.clientX-dedo.x,e.clientY-dedo.y)>12)dedo.limpio=false;
+   if(dedo&&dedo.id===e.pointerId&&dedo.f&&!dedo.limpio)dedo.f.scrollTop=dedo.top-(e.clientY-dedo.y);
    if(!s.act||s.act.id!==e.pointerId)return;const l=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of l.length?l:[e])s.act.t.p.push(punto(c));pintar()};
   const soltar=(e,cancelado)=>{dedos.delete(e.pointerId);const a=s.act,d=dedo;
    if(a&&a.id===e.pointerId){s.act=null;if(a.pen)s.pluma=Date.now()}

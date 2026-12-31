@@ -219,7 +219,7 @@ async function doPersist(){
   for(const L of lites)if(!await kvSet('deck:'+L.id,L))throw new Error('deck');
   const lg=CARDS.log||[],n=Math.ceil(lg.length/LOGCH);
   if(all||lf!==Infinity)for(let i=all?0:Math.min(lf,n);i<n;i++)if(!await kvSet('clog:'+i,lg.slice(i*LOGCH,(i+1)*LOGCH)))throw new Error('log');
-  const man={fv:2,v:1,t:Date.now(),ids:[...CARDS.decks.map(d=>d.id),...SV.lost.filter(id=>!CARDS.decks.some(d=>d.id===id))],logN:n,cfg:CARDS.cfg,goal:CARDS.goal,ach:CARDS.ach,best:CARDS.best,gmet:CARDS.gmet,nc:CARDS.nc};
+  const man={fv:2,v:1,t:Date.now(),ids:[...CARDS.decks.map(d=>d.id),...SV.lost.filter(id=>!CARDS.decks.some(d=>d.id===id))],logN:n,cfg:CARDS.cfg,goal:CARDS.goal,ach:CARDS.ach,best:CARDS.best,gmet:CARDS.gmet,nc:CARDS.nc,undone:CARDS.undone,bomba:CARDS.bomba};
   if(!await kvSet('cards',man))throw new Error('manifest');      /* el manifiesto se escribe al final: define lo guardado */
   for(let i=n;i<SV.logN;i++)await kvDel('clog:'+i);SV.logN=n;
   for(const id of dels)await kvDel('deck:'+id);
@@ -347,11 +347,14 @@ function caps(c){const p=prevIv(c),M=CFG.maxIv;if(!p)return[Math.min(FIRST_IV[0]
 function ivDays(c0,n){const raw=[0,0];for(let g=3;g<=4;g++){const k={...c0};memUpd(k,g,n);raw[g-1]=Math.max(1,Math.round(Math.min(ivFor(k.S,CFG.ret),CFG.maxIv)))}
  const nw0=!c0.seen||c0.S==null;let gd=Math.min(raw[2],CFG.maxIv),e=Math.min(Math.max(raw[3],gd+1),CFG.maxIv);if(nw0){e=Math.min(raw[3],CFG.maxIv);gd=Math.max(1,Math.min(gd,e-1))}
  const[mg,me]=caps(c0);const pv=prevIv(c0);if(pv&&!c0.lrn)gd=Math.max(gd,Math.min(CFG.maxIv,hardIv(pv)+1));gd=Math.min(gd,mg);e=Math.min(Math.max(e,nw0?e:gd+1),me);return[0,0,gd,e,mg,me]}
-function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);const c0={...c},isNew=!c.seen||c.S==null,inL=isNew||!!c.lrn;
- /* repaso adelantado (aún no le tocaba): acertar es solo práctica y conserva su fecha; «Difícil» no puede alargar el intervalo */
+function applyRate(c,r,P,nowT){const n=nowT||Date.now(),g=r+1;fsMig(c);
+ /* una tarjeta nueva no puede heredar restos de otra (copia o reinicio anterior) */
+ if(!c.seen||c.S==null)for(const k of['iv','rl','st','lap','leech','ag','hg','fa','ea','hd'])delete c[k];
+ const c0={...c},isNew=!c.seen||c.S==null,inL=isNew||!!c.lrn;
+ /* repaso adelantado (aún no le tocaba): «Difícil», «Bien» y «Fácil» son solo práctica y conservan su fecha */
  const early=!inL&&c.due&&sod(c.due)>sod(n);
- if(early&&r>=2){c.seen++;c.ok=(c.ok||0)+1;return}
- if(early&&r===1)c.ea=1;else if(r===0)delete c.ea;
+ if(early&&r>=1){c.seen++;if(r>=2)c.ok=(c.ok||0)+1;return}
+ if(r===0)delete c.ea;
  memUpd(c,g,n);let grad=false;if(isNew)c.nw=1;
  const p=prevIv(c0);
  if(r===0&&p&&!c0.rl){c.iv=Math.max(1,Math.floor(p/2));c.rl=1;c.nw=0;delete c.hd}/* se reduce una sola vez por olvido */
@@ -570,7 +573,7 @@ function pressBind(el,d,tap){let tm=0,x0=0,y0=0,long=false;
  el.addEventListener('contextmenu',e=>e.preventDefault());
  el.addEventListener('click',e=>{if(long){e.preventDefault();e.stopPropagation();long=false;return}tap()})}
 function deckTile(d){const ks=kids(d),r=E('div','bx-it'),hit=E('div','bx-hit');hit.tabIndex=0;hit.setAttribute('role','button');hit.setAttribute('aria-label',(d.parent?'Submazo ':'Mazo ')+d.name+(ks.length?', '+ks.length+' submazos':''));hit.append(deckBox(d));pressBind(hit,d,()=>tapDeck(d));if(DSEL&&DSEL.has(d.id))r.classList.add('dsel');hit.onkeydown=e=>{if(e.key==='Enter')tapDeck(d)};
- const q=queue(d),nd=q.nw.length+q.lrn.length+q.rev.length,ft=E('div','bx-ft'),c=E('button','bx-due'+(nd?'':' z'),nd?'▶ Estudiar':'Al día');c.type='button';if(nd)c.onclick=()=>studyDeck(d);c.title=q.nw.length+' nuevas · '+q.lrn.length+' en aprendizaje · '+q.rev.length+' para repasar';
+ const q=queue(d),nd=q.nw.length+q.lrn.length+q.rev.length,ft=E('div','bx-ft'),wt=nd?Infinity:Math.min(Infinity,...allC(d).filter(x=>x.seen&&x.lrn&&!x.sus&&x.bur!==todayK()&&x.due>Date.now()&&x.due-Date.now()<=30*MIN).map(x=>x.due)),c=E('button','bx-due'+(nd?'':' z'),nd?'▶ Estudiar':wt<Infinity?'⏳ En '+Math.max(1,Math.ceil((wt-Date.now())/MIN))+' min':'Al día');c.type='button';if(nd||wt<Infinity)c.onclick=()=>studyDeck(d);c.title=q.nw.length+' nuevas · '+q.lrn.length+' en aprendizaje · '+q.rev.length+' para repasar';
  ft.append(c);{const ex=ibtn('exam',()=>ltOpen(d),'Modo examen');ex.classList.add('lt-exbtn');ft.append(ex)}r.append(hit,ft);
  return r}
 function screenBrowse(d){CURB=d.id;const par=d.parent&&findDeck(d.parent),ks=kids(d),all=allC(d);
@@ -625,7 +628,7 @@ async function deckSettings(d,act,inside){const st=subtree(d);
  if(v==='unsus'){for(const x of st)for(const c of x.cards){delete c.sus;delete c.bur;delete c.lap}saveCards();REFRESH?REFRESH():screenDecks();T('Tarjetas reactivadas');return}
  if(v==='mv'){const bad=new Set(st.map(x=>x.id)),path=x=>{const p=[];for(let y=x,g=0;y&&g<60;y=y.parent?findDeck(y.parent):null,g++)p.unshift(y.name);return p.join(' › ')};
   const to=await sheet('Mover «'+d.name+'» a…',[{icon:'folder',label:'Nivel superior',v:'__root'}].concat(CARDS.decks.filter(x=>!bad.has(x.id)).map(x=>({icon:'folder',label:path(x),v:x.id})).sort((a,b)=>COLL.compare(a.label,b.label))));if(!to)return;if(to==='__root')delete d.parent;else d.parent=to;saveCards();screenDecks();T('Mazo movido');return}
- if(v==='rst'){if(await confirmM('Reiniciar progreso','Se borrará el avance de estudio de «'+d.name+'»'+(st.length>1?' y sus submazos':'')+'.','Reiniciar')){for(const x of st){delete x.td;for(const c of x.cards){c.box=0;c.due=0;c.seen=0;c.ok=0;delete c.S;delete c.D;delete c.lr;delete c.lrn;delete c.rl;delete c.st;delete c.lap;delete c.leech;delete c.ag;delete c.nw;delete c.bur;delete c.iv;delete c.hd;delete c.ea}}{const m=CARDS.nc&&CARDS.nc.m;if(m){for(const x of st)delete m[x.id];for(let a=d.parent?findDeck(d.parent):null;a;a=a.parent?findDeck(a.parent):null)delete m[a.id]}}saveCards();saveCards('meta');REFRESH?REFRESH():screenDecks();T('Progreso reiniciado')}return}
+ if(v==='rst'){if(await confirmM('Reiniciar progreso','Se borrará el avance de estudio de «'+d.name+'»'+(st.length>1?' y sus submazos':'')+'.','Reiniciar')){for(const x of st){delete x.td;for(const c of x.cards){for(const k of PROGK)delete c[k];c.box=0;c.due=0;c.seen=0;c.ok=0}}{const m=CARDS.nc&&CARDS.nc.m;if(m){for(const x of st){delete m[x.id];if(CARDS.nc.ids)delete CARDS.nc.ids[x.id];const off=CARDS.nc.off||(CARDS.nc.off={});for(const c of x.cards)off[c.id]=Date.now()}for(let a=d.parent?findDeck(d.parent):null;a;a=a.parent?findDeck(a.parent):null){delete m[a.id];if(CARDS.nc.ids)delete CARDS.nc.ids[a.id]}}}saveCards();saveCards('meta');REFRESH?REFRESH():screenDecks();T('Progreso reiniciado')}return}
 }
 
 /* --- editor de mazo --- */
@@ -869,10 +872,19 @@ function editCard(d,c0,keep){const isNew=!c0,c=c0?{...c0}:{id:uid('c'),q:'',a:''
    if(c.t!=='basic'&&c.t!=='rev'){deriveQA(c);delete c.qh;delete c.ah}else if(c.t==='basic')delete c.t;
    const t=c.t||'basic';let extra=[];
    if(t==='cloze'){const ix=cIdx(c.cz);if(isNew&&c._multi!==false&&ix.length>1){const g=uid('g');c.grp=g;c.cn=ix[0];deriveQA(c);for(const n of ix.slice(1)){const k={...c,id:uid('c'),cn:n};deriveQA(k);extra.push(k)}}else if(isNew)delete c.cn;else{
-     /* corregir el texto de una tarjeta cloze corrige también a sus hermanas (solo si todos sus huecos siguen existiendo) */
-     const sib=c.grp?d.cards.filter(x=>x.grp===c.grp&&x.id!==c.id&&x.t==='cloze'):[];
-     if(sib.length&&[c,...sib].every(x=>ix.includes(+x.cn)))for(const x of sib){x.cz=c.cz;x.ex=c.ex;deriveQA(x)}
-     if(c.cn!=null&&!ix.includes(+c.cn))c.cn=ix[0];deriveQA(c)}}
+     /* al editar: hueco nuevo = tarjeta nueva; hueco quitado = su tarjeta se va; las hermanas reciben el texto corregido */
+     const old=c0.t==='cloze'?cIdx(c0.cz):[];
+     if(c.cn==null&&old.length===1&&ix.length>1&&c._multi!==false)c.cn=old[0];
+     if(c.cn!=null){const g=c.grp||uid('g'),sib=c.grp?d.cards.filter(x=>x.grp===c.grp&&x.id!==c.id&&x.t==='cloze'):[],used=new Set(sib.map(x=>+x.cn));let drop=false;
+      if(!ix.includes(+c.cn)){const free=ix.find(n=>!used.has(n));if(free!=null)c.cn=free;else drop=true}
+      const gone=new Set(sib.filter(x=>!ix.includes(+x.cn)));
+      const added=c._multi===false?[]:ix.filter(n=>!old.includes(n)&&!used.has(n)&&n!==+c.cn);
+      if(sib.length||added.length)c.grp=g;
+      for(const n of added){const k={...c,id:uid('c'),cn:n};for(const x of[...PROGK,'sus','_multi'])delete k[x];Object.assign(k,{box:0,due:0,seen:0,ok:0});deriveQA(k);extra.push(k)}
+      for(const x of sib)if(!gone.has(x)){x.cz=c.cz;x.ex=c.ex;x.mt=c.mt;deriveQA(x)}
+      if(gone.size||drop){d.cards=d.cards.filter(x=>!gone.has(x)&&!(drop&&x.id===c.id));SV.gc=true}
+      if(drop){d.cards.push(...extra);saveCards(d);return true}}
+     deriveQA(c)}}
    if(t==='occ'){const ids=c.occ.map(r=>r.id),g=c.grp||uid('g');c.grp=g;
      const sib=isNew?[]:d.cards.filter(x=>x.grp===g&&x.id!==c.id&&x.t==='occ'),used=new Set(sib.map(x=>x.oi));
      if(!ids.includes(c.oi))c.oi=ids.find(i=>!used.has(i));
@@ -884,7 +896,7 @@ function editCard(d,c0,keep){const isNew=!c0,c=c0?{...c0}:{id:uid('c'),q:'',a:''
   /* cabecera: ✕ · título · vista previa · ⋮ · Guardar, y debajo los tipos */
   const del=async()=>{if(await confirmM('Eliminar tarjeta','Se eliminará esta tarjeta.','Eliminar')){d.cards=d.cards.filter(x=>x.id!==c0.id);SV.gc=true;saveCards(d);done('del')}};
   const susp=()=>{const was=c0.sus;if(!save())return;if(was){delete c0.sus;delete c0.lap}else c0.sus=1;delete c0.bur;saveCards(d);done('ok')};
-  const dup=()=>{if(!save())return;const k={...c0,id:uid('c'),box:0,due:0,seen:0,ok:0,mt:Date.now()};for(const x of['S','D','lr','lrn','bur','sus','lap','grp'])delete k[x];d.cards.splice(d.cards.indexOf(c0)+1,0,k);saveCards(d);done('ok');T('Tarjeta duplicada')};
+  const dup=()=>{if(!save())return;const k={...c0,id:uid('c'),mt:Date.now()};for(const x of[...PROGK,'sus','grp'])delete k[x];Object.assign(k,{box:0,due:0,seen:0,ok:0});d.cards.splice(d.cards.indexOf(c0)+1,0,k);saveCards(d);done('ok');T('Tarjeta duplicada')};
   const more=async()=>{const it=[];if((c0.t||'basic')!=='occ')it.push({label:'Duplicar tarjeta',v:'dup'});it.push({label:c0.sus?'Reactivar tarjeta':'Suspender tarjeta',v:'sus'},{label:'Eliminar tarjeta',v:'del',danger:true});
    const v=await sheet('Más opciones',it);if(v==='dup')dup();else if(v==='sus')susp();else if(v==='del')del()};
   const preview=()=>{const k=structuredClone(c),err=SAVT[k.t](k);if(err){T(err);return}
@@ -956,16 +968,16 @@ function ltBuild(scope,cards,o){
 /*LT-LOGIC-END*/
 
 /* ---------- estado y persistencia (clave propia, cola de escritura ordenada) ---------- */
-const LT={v:1,t:0,seq:0,cards:{},ses:{},cfg:{nb:10,shuf:true,rev:false}};
+const LT={v:1,t:0,seq:0,rst:0,del:{},cards:{},ses:{},cfg:{nb:10,shuf:true,rev:false}};
 let LT_OK=false,LT_DIRTY=false,LT_TM=0,LT_Q=Promise.resolve();
 async function ltPack(){await ltReady;return LT}
-async function ltMerge(v){await ltReady;const n=ltNorm(v);let k=0;for(const id of Object.keys(n.cards))if(!LT.cards[id]){LT.cards[id]=n.cards[id];k++}
+async function ltMerge(v){await ltReady;const n=ltNorm(v);let k=0;for(const id of Object.keys(n.cards))if(!LT.cards[id]){LT.cards[id]=n.cards[id];if(LT.rst||LT.del[id])LT.cards[id].t=Date.now();k++}
  if(n.seq>LT.seq)LT.seq=n.seq;if(k){ltSave();await ltFlush()}return k}
 function ltInt(x,mx){x=+x;return x>0?Math.min(mx||1e9,x|0):0}
 function ltNorm(v){
- const o={v:1,t:0,seq:0,cards:{},ses:{},cfg:{nb:10,shuf:true,rev:false}};
+ const o={v:1,t:0,seq:0,rst:0,del:{},cards:{},ses:{},cfg:{nb:10,shuf:true,rev:false}};
  if(!v||typeof v!=='object')return o;
- o.t=+v.t||0;o.seq=ltInt(v.seq);
+ o.t=+v.t||0;o.seq=ltInt(v.seq);o.rst=+v.rst||0;if(v.del&&typeof v.del==='object')for(const id in v.del)if(+v.del[id]>0)o.del[id]=+v.del[id];
  if(v.cards&&typeof v.cards==='object')for(const id of Object.keys(v.cards)){const e=v.cards[id];if(!e||typeof e!=='object')continue;
   const b=+e.b;o.cards[id]={b:b>=0&&b<=3?b|0:0,w:ltInt(e.w),m:ltInt(e.m),g:ltInt(e.g),s:ltInt(e.s,999),t:+e.t||0,q:ltInt(e.q)};if(o.cards[id].q>o.seq)o.seq=o.cards[id].q}
  if(v.cfg&&typeof v.cfg==='object'){const nb=+v.cfg.nb;o.cfg={nb:LT_NB.includes(nb)?nb:10,shuf:v.cfg.shuf!==false,rev:!!v.cfg.rev,h:!!v.cfg.h}}
@@ -1008,7 +1020,7 @@ function ltSnapSes(s){return{round:s.round,queue:s.queue.slice(),pos:s.pos,rs:{.
 function ltNewSes(d){return{id:uid('ls'),deck:d.id,round:0,queue:[],pos:0,rs:{m:0,o:0,b:0},tot:{m:0,o:0,b:0},n:0,da:[],sec:0,t0:Date.now(),last:null,nb:LT.cfg.nb,paused:false}}
 /* reinicios: 'cls' solo cajas y rachas · 'all' también contadores. ids = tarjetas afectadas */
 function ltReset(ids,mode,decks){
- for(const id of ids){const e=LT.cards[id];if(!e)continue;if(mode==='all')delete LT.cards[id];else{e.b=0;e.s=0;e.t=Date.now()}}
+ for(const id of ids){if(mode==='all'){LT.del[id]=Date.now();delete LT.cards[id];continue}const e=LT.cards[id];if(!e)continue;{e.b=0;e.s=0;e.t=Date.now()}}
  if(decks===true)LT.ses={};else for(const x of decks||[])delete LT.ses[x.id];
  ltSave()}
 
@@ -1076,7 +1088,7 @@ async function ltResetFlow(d){
  if(!v)return;
  const msg=v==='cls'?'Todas las tarjetas de «'+d.name+'» volverán a «Sin clasificar» y se cerrará la sesión en curso.':v==='all'?'Se borrará el progreso Leitner de «'+d.name+'»: cajas, contadores y sesión.':'Se borrará TODO el progreso Leitner de todos los mazos.';
  if(!await confirmM('Reiniciar Leitner',msg+' Tus tarjetas y el repaso espaciado de Anki no se modifican.','Reiniciar'))return;
- if(v==='every'){LT.cards={};LT.ses={};ltSave()}
+ if(v==='every'){LT.cards={};LT.ses={};LT.del={};LT.rst=Date.now();ltSave()}
  else{const ids=allC(d).map(c=>c.id),ds=[...new Set([...subtree(d),...ltAnc(d)])];ltReset(ids,v,ds)}
  await ltFlush();T('Leitner reiniciado');ltHome(d)}
 
@@ -1255,12 +1267,15 @@ function ltRun(d,ses,start){
 const BOMBA_T=[15,30,45,60];let bombaCfg={m:{},u:15};
 try{const v=+localStorage.getItem('lienzo-bomba');if(BOMBA_T.includes(v))bombaCfg.u=v}catch(e){}
 const bombaReady=kvGet('pref:bomba').then(v=>{if(v&&v.m)bombaCfg={m:{...v.m,...bombaCfg.m},u:v.u||bombaCfg.u}}).catch(()=>{});
+/* el tiempo de la bomba viaja con la sincronización */
+function bombaUse(){const b=CARDS.bomba;if(b&&b.m){bombaCfg={m:{...b.m},u:b.u||15};kvSet('pref:bomba',bombaCfg)}}
+Promise.all([cardsReady,bombaReady]).then(()=>{if(CARDS.bomba)bombaUse();else if(SV.loaded&&(Object.keys(bombaCfg.m).length||bombaCfg.u!==15)){CARDS.bomba={t:1,u:bombaCfg.u,m:{...bombaCfg.m}};saveCards('meta')}});
 function bombaDe(d){for(let x=d.multi&&d.multi[0]||d,g=0;x&&g<60;g++){const v=bombaCfg.m[x.id];if(BOMBA_T.includes(v))return v;x=x.parent?findDeck(x.parent):null}return bombaCfg.u}
 function bombaPon(d,v){bombaCfg.u=v;
  /* los submazos con un tiempo anterior pasan a usar el nuevo */
  const limpiar=(x,g)=>{for(const k of CARDS.decks)if(k.parent===x.id&&g<60){delete bombaCfg.m[k.id];limpiar(k,g+1)}};
  if(!d.multi){bombaCfg.m[d.id]=v;limpiar(d,0)}else for(const x of d.multi){bombaCfg.m[x.id]=v;limpiar(x,0)}
- kvSet('pref:bomba',bombaCfg);try{localStorage.setItem('lienzo-bomba',v)}catch(e){}}
+ kvSet('pref:bomba',bombaCfg);CARDS.bomba={t:Date.now(),u:bombaCfg.u,m:{...bombaCfg.m}};saveCards('meta');try{localStorage.setItem('lienzo-bomba',v)}catch(e){}}
 function runStudy(d,cards){
  const XD=new Map();for(const x of CARDS.decks)for(const c of x.cards)XD.set(c,x);
  let Q=[...new Set(cards)];if(STUDY.shuffle&&!cards._noShuf)for(let i=Q.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[Q[i],Q[j]]=[Q[j],Q[i]]}
@@ -1363,7 +1378,7 @@ function runStudy(d,cards){
  const upU=()=>{ub.disabled=!hist.length};
  /* deshacer: restaura el progreso de la tarjeta, el historial, el contador del día y los totales de la sesión */
  const undo=()=>{const h=hist.pop();if(!h){T('Nada que deshacer');return}stopT();const c=h.c;pRestore(c,h.snap);const lg=CARDS.log||[];
-  if(h.ent&&h.ent[6]==='n')ncAdd(ncOf(c),-1,c.id);if(h.ent){const i=lg.lastIndexOf(h.ent);if(i>=0){lg.splice(i,1);logDirty(i)}const j=SES.ops.lastIndexOf(h.ent);if(j>=0)SES.ops.splice(j,1);const k=SV.logNew.lastIndexOf(h.ent);if(k>=0)SV.logNew.splice(k,1)}
+  if(h.ent&&h.ent[6]==='n')ncAdd(ncOf(c),-1,c.id);if(h.ent){const i=lg.lastIndexOf(h.ent);if(i>=0){lg.splice(i,1);logDirty(i)}const j=SES.ops.lastIndexOf(h.ent);if(j>=0)SES.ops.splice(j,1);const k=SV.logNew.lastIndexOf(h.ent);if(k>=0)SV.logNew.splice(k,1);const u=CARDS.undone||(CARDS.undone=[]);u.push(h.ent[0]+'|'+h.ent[1]);if(u.length>1000)u.splice(0,u.length-1000);saveCards('meta')}
   if(h.dk&&h.td)h.dk.td=h.td;for(const k of Object.keys(S))S[k]=h.S[k];const i=pend.indexOf(c);if(i>=0)pend.splice(i,1);
   if(cur&&cur!==c&&!front.includes(cur))front.push(cur);if(valid(c))front.push(c);fl=false;combo=0;SV.touched.add(c.id);saveCards(h.dk);upU();show();T('Respuesta deshecha')};
  show()}
@@ -1374,7 +1389,7 @@ function parseDelim(s,d,lit){lit=lit||new Set();const rows=[];let row=[],f='',q=
 const S_=v=>v==null?'':String(v);
 const dataImg=u=>typeof u==='string'&&/^data:image\/[a-z0-9.+-]+;base64,/i.test(u),dataAud=u=>typeof u==='string'&&/^data:audio\/[a-z0-9.+-]+;base64,/i.test(u);
 /* ---------- JSON: validación completa antes de tocar la colección ---------- */
-const EXTRA=['sus','st','nw','ag','rl','lap','leech','iv','hd','ea'],extra=c=>Object.fromEntries(EXTRA.filter(k=>+c[k]>0).map(k=>[k,+c[k]]));
+const EXTRA=['sus','st','nw','ag','rl','lap','leech','iv','hd','ea','fa','hg'],extra=c=>Object.fromEntries(EXTRA.filter(k=>+c[k]>0).map(k=>[k,+c[k]]));
 let _KN=null;const known=k=>{if(!_KN)_KN=new Set(['q','a','qh','ah','qi','ai','qu','au','box','due','seen','ok','S','D','lr','lrn','id','bur','front','back','pregunta','respuesta','question','answer','anverso','reverso','term','definition','frente','dorso',...EXTRA,...TYK]);return _KN.has(k)};
 const fnv=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)};
 function integrityOf(decks){let n=0,img=0,aud=0,s='';for(const d of decks)for(const c of d.cards||[]){n++;s+=(c.id||'')+'|'+(c.q||'')+'|'+(c.a||'')+'\n';for(const k of IMGK)if(typeof c[k]==='string'){img+=(c[k].match(/data:image\//g)||[]).length;aud+=(c[k].match(/data:audio\//g)||[]).length}}return{decks:decks.length,cards:n,images:img,audio:aud,hash:fnv(s)}}
@@ -1923,7 +1938,7 @@ const NEW_DAY=30;
    al estudiar DESDE ese mazo. Estudiar desde otro nivel no gasta el cupo de este. */
 function ncDay(){const k=todayK();if(!CARDS.nc||CARDS.nc.d!==k)CARDS.nc={d:k,m:{}};if(!CARDS.nc.m)CARDS.nc.m={};return CARDS.nc.m}
 function ncAdd(id,n,cid){if(!id)return;const m=ncDay();m[id]=Math.max(0,(+m[id]||0)+n);
- if(cid){const x=CARDS.nc.ids||(CARDS.nc.ids={}),l=(x[id]||[]).filter(v=>v!==cid);if(n>0)l.push(cid);x[id]=l}saveCards('meta')}
+ if(cid){const x=CARDS.nc.ids||(CARDS.nc.ids={}),l=(x[id]||[]).filter(v=>v!==cid);if(n>0)l.push(cid);x[id]=l;const t=CARDS.nc[n>0?'at':'off']||(CARDS.nc[n>0?'at':'off']={});t[cid]=Date.now()}saveCards('meta')}
 const newToday=id=>{const x=CARDS.nc;return x&&x.d===todayK()&&x.m?(+x.m[id]||0):0};
 /* Ajuste manual (por defecto 30): tarjetas nuevas por día, para cada mazo/submazo según desde dónde estudias */
 function newPerDay(){const v=Math.floor(+(CARDS.cfg&&CARDS.cfg.npd));return v>=1&&v<=9999?v:NEW_DAY}
@@ -2853,11 +2868,12 @@ window.LienzoStudySync={
   if(!Array.isArray(d.cards))d.cards=[];saveCards(d);return d},
  removeDeck(id){const i=CARDS.decks.findIndex(x=>x.id===id);if(i<0)return;const d=CARDS.decks[i];CARDS.decks.splice(i,1);SV.del.add(id);saveCards('meta')},
  log:()=>CARDS.log||(CARDS.log=[]),
- addLog(list){const lg=CARDS.log||(CARDS.log=[]),seen=new Set(lg.map(l=>l[0]+'|'+l[1]));let n=0;for(const l of list)if(Array.isArray(l)&&!seen.has(l[0]+'|'+l[1])){seen.add(l[0]+'|'+l[1]);lg.push(l);n++}
+ addLog(list){const lg=CARDS.log||(CARDS.log=[]),seen=new Set([...lg.map(l=>l[0]+'|'+l[1]),...(CARDS.undone||[])]);let n=0;for(const l of list)if(Array.isArray(l)&&!seen.has(l[0]+'|'+l[1])){seen.add(l[0]+'|'+l[1]);lg.push(l);n++}
   if(n){lg.sort((a,b)=>a[0]-b[0]);trimLog(lg);SV.logFrom=0;saveCards('meta')}return n},
- applyMeta(f){for(const k of['cfg','goal','ach','best','gmet','nc','spd'])if(f[k]!==undefined)CARDS[k]=f[k];if(CARDS.cfg&&+CARDS.cfg.ret>=.7&&+CARDS.cfg.ret<=.99)CFG.ret=+CARDS.cfg.ret;saveCards('meta')},
+ applyMeta(f){for(const k of['cfg','goal','ach','best','gmet','nc','spd','undone','bomba'])if(f[k]!==undefined)CARDS[k]=f[k];bombaUse();
+  if(CARDS.undone&&CARDS.log){const u=new Set(CARDS.undone),lg=CARDS.log.filter(l=>!u.has(l[0]+'|'+l[1]));if(lg.length!==CARDS.log.length){CARDS.log=lg;SV.logFrom=0}}if(CARDS.cfg&&+CARDS.cfg.ret>=.7&&+CARDS.cfg.ret<=.99)CFG.ret=+CARDS.cfg.ret;saveCards('meta')},
  async ltGet(){await ltReady;return LT},
- async ltApply(v){await ltReady;const n=ltNorm(v);LT.cards=n.cards;LT.ses=n.ses;LT.cfg=n.cfg;LT.seq=Math.max(LT.seq,n.seq);LT.t=n.t;LT_DIRTY=true;try{localStorage.setItem('es:leitner-pending',JSON.stringify(LT))}catch(e){}await ltFlush()}
+ async ltApply(v){await ltReady;const n=ltNorm(v);LT.cards=n.cards;LT.ses=n.ses;LT.cfg=n.cfg;LT.del=n.del;LT.rst=n.rst;LT.seq=Math.max(LT.seq,n.seq);LT.t=n.t;LT_DIRTY=true;try{localStorage.setItem('es:leitner-pending',JSON.stringify(LT))}catch(e){}await ltFlush()}
 };
 window.LienzoEstudio={tarjetas:openCards,presentacion:openSlides,ensenalo:openTeach};
 }catch(err){console.error('Estudio:',err)}})();
