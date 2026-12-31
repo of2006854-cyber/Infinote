@@ -2727,7 +2727,7 @@ function blPick(){const i=document.createElement('input');i.type='file';i.multip
 const blChosen=()=>(BL.items||[]).filter(i=>BL.sel.has(i.id));
 async function blRename(it){const n=await askText('Renombrar',it.name);if(n===null)return;it.name=blClean(n);await blTx('readwrite',s=>{s.put(it)});blShow()}
 async function blDelete(list){if(!list.length)return;if(!await askYes(list.length===1?'¿Eliminar «'+list[0].name+'» de la biblioteca?':'¿Eliminar '+list.length+' elementos de la biblioteca?'))return;
- const ids=new Set(list.map(i=>i.id));BL.items=BL.items.filter(i=>!ids.has(i.id));for(const id of ids)BL.sel.delete(id);await blTx('readwrite',s=>{for(const id of ids)s.delete(id)});blShow();toast('Eliminado')}
+ const ids=new Set(list.map(i=>i.id));BL.items=BL.items.filter(i=>!ids.has(i.id));for(const id of ids)BL.sel.delete(id);try{const k='lienzo-bl-del';localStorage.setItem(k,JSON.stringify([...JSON.parse(localStorage.getItem(k)||'[]'),...ids].slice(-500)))}catch(e){}await blTx('readwrite',s=>{for(const id of ids)s.delete(id)});blShow();toast('Eliminado')}
 function blBar(){const b=$('bibb'),n=BL.sel.size;b.textContent='';const add=(t,f,c)=>{const x=mkBtn(t,f);if(c)x.className=c;b.appendChild(x)};
  if(n){add('Insertar ('+n+')',()=>blInsert(blChosen()),'pri');if(n===1)add('Renombrar',()=>blRename(blChosen()[0]));add('Exportar',()=>blExport(blChosen()));add('Eliminar',()=>blDelete(blChosen()))}
  else{add('Importar',blPick,'pri');add('Exportar todo',()=>blExport(BL.items||[]));if(sel.length)add('Añadir selección',blAddSel)}}

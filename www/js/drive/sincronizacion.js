@@ -129,7 +129,7 @@ async function blobSave(kind,id,t){
 /* ---------- notas ---------- */
 const RP=function(k,v){if(k==='src'&&this.img&&this.id)return'';if(k==='as'&&this.aid)return undefined;if(k==='hs'&&this.hid)return undefined;return v};
 async function ser(id,d){let sl=null;try{const y=ST();if(y)sl=await y.kv.get('slides:'+id)}catch(e){}
- const str=JSON.stringify({v:1,strokes:d.strokes,sl:sl||null},RP);return{str,h:cyrb(str)}}
+ const str=JSON.stringify({v:1,strokes:d.strokes,sl:sl||null},RP);return{str,h:cyrb(str),dia:!!(sl&&sl.slides&&sl.slides.length)}}
 async function pushNote(id,d,sr,remote){
  await pool(refsOf(d.strokes),async([k,[kind,rid,s]])=>{const nm='b_'+k;if(remote.has(nm))return;
   const b=await blobGet(kind,rid,s);if(!b)return;const fid=await put(nm,await gz(b),{});remote.set(nm,{id:fid,h:'',t:0})});
@@ -148,7 +148,7 @@ async function syncNote(n,remote){
  const id=n.id,rec=S.n[id]||(S.n[id]={}),rf=remote.get('n_'+id);
  let d=null,sr=null,lh=rec.lh||null;
  if(!rec.lh||n.t!==rec.lt){d=await loadNote(id);if(d&&Array.isArray(d.strokes)){sr=await ser(id,d);lh=sr.h}else{d=null;lh=null}}
- const empty=!d||!d.strokes.length;
+ const empty=!d||(!d.strokes.length&&!sr?.dia); /* una nota solo con diapositivas NO está vacía */
  const lc=lh!==null&&lh!==rec.lh,rc=!!rf&&rf.h!==rec.rh;
  const base=async()=>{const z=await loadNote(id),y=ST(),v=y?await y.kv.get('slides:'+id):null;if(S.n[id]&&z&&Array.isArray(z.strokes)){S.n[id].b=emap(z.strokes);S.n[id].sh=v?h1(v):null;if(y)await y.kv.set('sync:nb:'+id,S.n[id].b)}};
  {const rr=S.n[id],y=ST();if(rr&&rr.b===undefined&&y){const v=await y.kv.get('sync:nb:'+id);if(v)rr.b=v}}
@@ -272,10 +272,20 @@ async function syncDecks(remote,dirty,can){
  const y=ST(),C=y.cards,loc=new Map(C.decks.map(d=>[d.id,d])),ids=new Set([...loc.keys(),...Object.keys(S.st.d)]);
  for(const[nm]of remote)if(nm.startsWith('d_'))ids.add(nm.slice(2));
  await y.flush();
- /* lápidas: mazos eliminados a propósito (si Drive se vaciara por otro motivo, tus mazos NO se borran: se vuelven a subir) */
- const GONE=S.st.gone||(S.st.gone={});let goneDirty=false;
- const rg=remote.get('s_gone');
- if(rg&&rg.h!==S.st.goneH){const R=await getJson(remote,'s_gone')||{};for(const k in R)GONE[k]=Math.max(+GONE[k]||0,+R[k]||0);S.st.goneH=rg.h}
+ /* lápidas: mazos eliminados a propósito (si Drive se vaciara por otro motivo, tus mazos NO se borran: se vuelven a subir).
+    La lápida se sube ANTES de borrar el archivo: así ningún aparato confunde un borrado con un archivo perdido y lo vuelve a subir. */
+ const GONE=S.st.gone||(S.st.gone={}),revived=new Set();let goneDirty=false;
+ const revive=id=>{if(GONE[id]){delete GONE[id];revived.add(id);goneDirty=true}};
+ const readGone=async()=>{const rg=remote.get('s_gone');if(rg&&rg.h!==S.st.goneH){const R=await getJson(remote,'s_gone')||{};for(const k in R)if(!revived.has(k))GONE[k]=Math.max(+GONE[k]||0,+R[k]||0);S.st.goneH=rg.h}};
+ const writeGone=async()=>{await remoteMap();await readGone();const js=JSON.stringify(GONE),h=cyrb(js);await putJson(remote,'s_gone',js,h);S.st.goneH=h;goneDirty=false};
+ /* ¿hay tarjetas nuevas o con el texto cambiado respecto a la última vez? Solo repasarlas no cuenta: el borrado gana */
+ const changed=async(id,deck)=>{const B=await y.kv.get('sync:b:'+id),PS=new Set(y.PROG);return !B||(deck.cards||[]).some(c=>!B.c[c.id]||cparts(c,PS)[0]!==B.c[c.id][0])};
+ await readGone();
+ for(const id of Object.keys(S.st.d)){          /* mazos que eliminaste en este aparato */
+  const rf=remote.get('d_'+id);if(loc.has(id)||!rf||GONE[id])continue;
+  if(rf.h!==S.st.d[id].rh){const R=await getJson(remote,'d_'+id);if(R&&await changed(id,R))continue}
+  GONE[id]=Date.now();goneDirty=true}
+ if(goneDirty)await writeGone();
  await pool(ids,async id=>{
   const rf=remote.get('d_'+id),d=loc.get(id),bs=S.st.d[id];
   const check=dirty.all||dirty.d.has(id)||!bs||(!!rf&&rf.h!==bs.rh);
@@ -284,7 +294,7 @@ async function syncDecks(remote,dirty,can){
   const lc=d?(!bs||lh!==bs.lh):false,rc=rf?(!bs||rf.h!==bs.rh):false;
   const setBase=async(l,h,rh)=>{S.st.d[id]={lh:h,rh:rh||h};await y.kv.set('sync:b:'+id,baseOf(l))};
   const forget=async()=>{delete S.st.d[id];await y.kv.del('sync:b:'+id)};
-  const push=async()=>{if(!js){lite=y.lite(d);js=JSON.stringify(lite);lh=cyrb(js)}await y.flush();const pbase=await y.kv.get('sync:b:'+id);await pushImgs(js,remote);if(rf){await remoteMap();const nw=remote.get('d_'+id);if(nw&&nw.h!==rf.h){DIRTY.d.add(id);again=true;return}}await putJson(remote,'d_'+id,js,lh);await setBase(lite,lh);if(pbase){await y.kv.set('sync:p:'+id,pbase);S.st.d[id].at=Date.now()}if(GONE[id]){delete GONE[id];goneDirty=true}};
+  const push=async()=>{if(!js){lite=y.lite(d);js=JSON.stringify(lite);lh=cyrb(js)}await y.flush();const pbase=await y.kv.get('sync:b:'+id);await pushImgs(js,remote);if(rf){await remoteMap();const nw=remote.get('d_'+id);if(!nw||nw.h!==rf.h){DIRTY.d.add(id);again=true;return}}await putJson(remote,'d_'+id,js,lh);await setBase(lite,lh);if(pbase){await y.kv.set('sync:p:'+id,pbase);S.st.d[id].at=Date.now()}revive(id)};
   const pull=async(merge,base)=>{
    const R=await getJson(remote,'d_'+id);if(!R||!Array.isArray(R.cards))throw new Error('mazo remoto inválido');
    await pullImgs(JSON.stringify(R),remote);
@@ -293,23 +303,27 @@ async function syncDecks(remote,dirty,can){
    const l2=y.lite(dk),j2=JSON.stringify(l2),h2=cyrb(j2);
    if(merge&&h2!==rf.h){await pushImgs(j2,remote);await putJson(remote,'d_'+id,j2,h2);await setBase(l2,h2)}
    else await setBase(l2,h2,rf.h);
-   if(GONE[id]){delete GONE[id];goneDirty=true}};
+   revive(id)};
+  const drop=async()=>{if(!can)return;y.removeDeck(id);await forget()};
+  const wipe=async()=>{await del(rf.id);remote.delete('d_'+id);await forget()};
   if(d&&rf){
+   /* borrado en otro aparato y el archivo todavía no desaparece */
+   if(GONE[id]&&bs&&rf.t<=GONE[id]&&!await changed(id,lite||y.lite(d))){await drop();return}
    if(bs&&!lc&&!rc)return;
    if(rf.h===lh){await setBase(lite||y.lite(d),lh,rf.h);return}
    if(lc&&!rc&&bs)await push();
    else if(!lc&&rc){if(can){if(bs&&bs.at&&rf.ph!==bs.rh&&Date.now()-bs.at<20000)await pull(lite||y.lite(d),await y.kv.get('sync:p:'+id));else await pull(null)}}
    else if(can)await pull(lite||y.lite(d));
   }else if(d&&!rf){
-   if(GONE[id]&&!lc){if(can){y.removeDeck(id);await forget()}}   /* lo eliminaste en otro aparato */
+   if(bs&&!GONE[id]){await remoteMap();await readGone();if(remote.get('d_'+id)){again=true;return}} /* desapareció de Drive: ¿lo borraron? */
+   if(GONE[id]&&bs&&!await changed(id,lite||y.lite(d)))await drop();   /* lo eliminaste en otro aparato */
    else await push()
   }else if(!d&&rf){
-   if(GONE[id]&&!rc){await del(rf.id);remote.delete('d_'+id)}            /* quedó un archivo viejo de un mazo eliminado */
-   else if(bs&&!rc){GONE[id]=Date.now();goneDirty=true;await del(rf.id);remote.delete('d_'+id);await forget()}  /* lo eliminaste aquí */
+   if(GONE[id]&&(!bs?rf.t<=GONE[id]:(!rc||!await changed(id,await getJson(remote,'d_'+id)||{}))))await wipe()  /* eliminado: se borra el archivo */
    else if(can)await pull(null)
   }else if(bs){if(!GONE[id]){GONE[id]=Date.now();goneDirty=true}await forget()}
  },4);
- if(goneDirty){const js=JSON.stringify(GONE),h=cyrb(js);await putJson(remote,'s_gone',js,h);S.st.goneH=h}}
+ if(goneDirty)await writeGone()}
 
 /* --- metas, logros y ajustes de tarjetas --- */
 const MF=['cfg','goal','ach','best','gmet','nc','spd'];
@@ -421,7 +435,8 @@ async function syncSlots(remote,dirty,can){
 async function syncLib(remote){
  const items=await blLoad(),K=S.bl||(S.bl={}),loc=new Map(items.map(x=>[x.id,x])),ids=new Set([...loc.keys(),...Object.keys(K)]);
  for(const nm of remote.keys())if(nm.startsWith('l_'))ids.add(nm.slice(2));
- if(!items.length&&Object.keys(K).length>1)for(const k in K)delete K[k]; /* base vaciada: se descarga, no se borra Drive */
+ const borr=new Set(jget('lienzo-bl-del',[]));
+ if(!items.length&&Object.keys(K).length>1)for(const k in K)if(!borr.has(k))delete K[k]; /* base vaciada: se descarga, no se borra Drive (salvo lo que tú borraste) */
  await pool(ids,async id=>{const it=loc.get(id),rf=remote.get('l_'+id),b=K[id],h=it?cyrb(it.name):null;
   const push=async()=>{const data=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(it.blob)});await putJson(remote,'l_'+id,JSON.stringify({...it,blob:data}),h);K[id]=h};
   const pull=async()=>{const o=await getJson(remote,'l_'+id);o.blob=await(await fetch(o.blob)).blob();if(!await blTx('readwrite',t=>{t.put(o)}))throw new Error('biblioteca');const i=BL.items.findIndex(x=>x.id===id);i<0?BL.items.unshift(o):BL.items[i]=o;K[id]=rf.h};
