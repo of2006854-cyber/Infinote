@@ -18,11 +18,13 @@ window.LZPZ=(()=>{
    for(const t of s.trazos){x.strokeStyle=x.fillStyle=t.c;x.lineWidth=t.g;const p=t.p;x.beginPath();if(p.length===1){x.arc(p[0][0],p[0][1],t.g/2,0,7);x.fill();continue}
     x.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length-1;i++)x.quadraticCurveTo(p[i][0],p[i][1],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);x.lineTo(p[p.length-1][0],p[p.length-1][1]);x.stroke()}};
   const punto=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-  cv.onpointerdown=e=>{e.stopPropagation();if(lapiz&&e.pointerType==='touch')return;if(s.act)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
-   s.act={id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),toque:true,t:{c:color,g:grosor,p:[punto(e)]}};s.trazos.push(s.act.t);pintar();botones()};
+  cv.onpointerdown=e=>{e.stopPropagation();const dedo=e.pointerType==='touch';if(dedo&&(lapiz||Date.now()-(s.pluma||0)<1500))return;
+   /* si la palma llegó antes que el lápiz, manda el lápiz */
+   if(e.pointerType==='pen'){s.pluma=Date.now();if(s.act&&s.act.dedo){s.trazos.splice(s.trazos.indexOf(s.act.t),1);s.act=null}}if(s.act)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(_){}
+   s.act={dedo,pen:e.pointerType==='pen',id:e.pointerId,x:e.clientX,y:e.clientY,hora:Date.now(),toque:true,t:{c:color,g:grosor,p:[punto(e)]}};s.trazos.push(s.act.t);pintar();botones()};
   cv.onpointermove=e=>{if(!s.act||s.act.id!==e.pointerId)return;if(Math.hypot(e.clientX-s.act.x,e.clientY-s.act.y)>8){s.act.toque=false;s.rehacer=[]}const l=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const c of l.length?l:[e])s.act.t.p.push(punto(c));pintar()};
-  /* un toque corto no deja marca: voltea la tarjeta, como siempre */
-  cv.onpointerup=e=>{const a=s.act;if(!a||a.id!==e.pointerId)return;s.act=null;if(a.toque&&Date.now()-a.hora<350){s.trazos.pop();pintar();botones();s.o.voltear()}};
+  /* solo un toque corto con el dedo voltea; el lápiz siempre escribe, también los puntos */
+  cv.onpointerup=e=>{const a=s.act;if(!a||a.id!==e.pointerId)return;s.act=null;if(a.pen){s.pluma=Date.now();return}if(a.toque&&Date.now()-a.hora<350&&!(a.dedo&&a.hora-(s.dedoFin||0)<500)){s.trazos.pop();pintar();botones();s.o.voltear()}else if(a.dedo)s.dedoFin=Date.now()};
   cv.onpointercancel=e=>{if(s.act&&s.act.id===e.pointerId)s.act=null};
   cv.onclick=e=>e.stopPropagation();
   const deshacer=()=>{if(s.trazos.length){s.rehacer.push(s.trazos.pop());pintar();botones()}else s.o.deshacer()};
